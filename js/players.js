@@ -47,7 +47,7 @@ function playerList(games) {
   if (st.ps !== 'best' && !have.includes(st.ps)) st.ps = 'best';
   chips(
     'pstats',
-    R.length ? [['best', 'Best bets'], ...have.map(s => [s, STAT[s][0]])] : [],
+    R.length ? [['best', 'Worth checking'], ...have.map(s => [s, STAT[s][0]])] : [],
     st.ps,
     v => {
       st.ps = v;
@@ -113,7 +113,7 @@ function playerList(games) {
   }
   out('pllist').innerHTML =
     H ||
-    `<p style="padding:16px 0">${st.ps === 'best' && !f ? (KAL ? 'No player bet looks underpriced for these games right now. Pick a stat to see the price each player needs.' : 'Kalshi prices have not loaded yet. Pick a stat to see the price each player needs.') : 'No players match. Try another name, day or sport.'}</p>`;
+    `<p style="padding:16px 0">${st.ps === 'best' && !f ? (KAL ? 'No player bet comes close for these games right now. Pick a stat to see the price each player needs.' : 'Kalshi prices have not loaded yet. Pick a stat to see the price each player needs.') : 'No players match. Try another name, day or sport.'}</p>`;
   $('pllist')
     .querySelectorAll('details')
     .forEach(
@@ -134,8 +134,8 @@ function playerList(games) {
     c = t?.cal?.find(c => Math.abs(c[1] - 0.75) < 0.05);
   $('plhow').textContent =
     st.ps === 'best' && !f
-      ? 'These are the Kalshi player prices that look too low. The big number is the worst price still worth taking at any sportsbook, so compare it with FanDuel. One bet per player.'
-      : 'The big numbers are the worst price still worth taking on each side. If your sportsbook pays that or better, it is a good bet by our estimate.';
+      ? 'The player bets closest to paying off. None is a good bet unless your sportsbook pays the big number or better, so check it in FanDuel. One bet per player.'
+      : 'The big numbers are the worst price still worth taking on each side. If your sportsbook pays that or better, it is a good bet by our estimate. These lean on Kalshi’s price wherever it has one.';
   $('pltest').textContent =
     (t?.first
       ? 'The first touchdown odds were checked on two seasons of real play-by-play: players given about 19% scored first 19% of the time. '

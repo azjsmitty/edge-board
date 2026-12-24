@@ -169,8 +169,11 @@ const opposed = (D, b) => {
     y = P.filter(p => (b.m === 'total' ? p.s : p.t === b.g.h ? 1 : 0) === b.side).length;
   return P.length - y > y;
 };
+const SOCCER = ['Premier League', 'MLS', 'Champions League'];
 const lock = (L, D = {}) =>
-  L.filter(b => !opposed(D, b) && b.n >= 5 && b.q >= 0.5 && b.ev >= 0.03 && !offLine(b)).sort((a, b) => b.ev - a.ev)[0] || null;
+  L.filter(b => !opposed(D, b) && b.n >= 5 && b.q >= 0.5 && b.ev >= 0.03 && !offLine(b) && !SOCCER.includes(b.g.sp)).sort(
+    (a, b) => b.ev - a.ev,
+  )[0] || null;
 function label(D, b) {
   const s = b.line > 0 ? '+' + b.line : b.line === 0 ? 'pick' : b.line,
     n = b.side ? b.g.hn : b.g.an;

@@ -29,4 +29,4 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 
 ## How good is it?
 
-On 9,296 college football games (2006 to 2019), bets this method priced at 3% or more earned about 5%, give or take 3. Bets under 2% broke even. The win chances were accurate. The closing prices in that test are kinder than real life, and other sports are not tested yet. The projections alone have not beaten the sportsbooks.
+On 9,296 college football games (2006 to 2019), bets this method priced at 3% or more earned about 5%, give or take 3. Bets under 2% broke even. The win chances were accurate. The closing prices in that test are kinder than real life, and pro football, basketball and hockey are not tested yet. On 42,481 soccer matches the same bets lost about 4%, give or take 4, so soccer is never called good. On 86,981 Kalshi player prices (`research/blend.py`), Kalshi was about as good as any mix with our own numbers, so props use 30% ours in the NBA, none in the NFL and 20% for hockey and first touchdowns, which are untested. The projections alone have not beaten the sportsbooks.

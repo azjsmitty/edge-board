@@ -189,7 +189,7 @@ const beat2 = b => {
     : b.m === 'prop' || b.side === 2 || Date.now() - asked > 6e5
       ? null
       : liveBet(b.g, b.m, b.side, b.line, b.odds);
-  return t ? { now: goodAt(t), bad: !b.live && b.ev >= GOOD && t.ev < GOOD } : null;
+  return t ? { now: goodAt(t), bad: !b.live && b.ev >= bar(b) && t.ev < bar(b) } : null;
 };
 // Where another book's price has probably gone: its last known price, moved by as much as DraftKings has really moved since. An estimate, never used for ranking.
 function guess(b) {
@@ -216,7 +216,7 @@ const kodds = c => {
 const cents = c => (c * 100).toFixed(1).replace('.0', '') + '¢';
 const kmax = b => {
   const q = b.win / (b.win + b.lose);
-  return Math.floor(((1.07 - Math.sqrt(1.07 ** 2 - (0.28 * q) / (1 + GOOD))) / 0.14) * 100 + 1e-9);
+  return Math.floor(((1.07 - Math.sqrt(1.07 ** 2 - (0.28 * q) / (1 + (soccer(b) ? 0 : GOOD)))) / 0.14) * 100 + 1e-9);
 };
 const kalJudge = (g, m, s, line, c) => {
   const o = kodds(c),
@@ -282,14 +282,19 @@ const oldKal = b => b.kal && b.vs && b.ev > 0 && Date.now() - new Date(KAL.made)
 const lag = b => (b.live && b.ev > 0.05) || (b.kal && b.ev > 0.07) || oldKal(b);
 // A price is good when it should earn 3% or more. On 9,296 past college football games (tests/backtest.cjs) those bets made about 5%, and bets worth 0 to 2% only broke even.
 const GOOD = 0.03;
-const tier = b => (b.ev >= GOOD ? 2 : b.ev >= 0 ? 1 : 0);
+// Soccer never earns the word. On 42,481 past matches (research/soccer-test.cjs) the win chances were accurate, but bets at 3% or more lost about 4%.
+const soccer = b => !!b.g && SOCCER.includes(b.g.sp);
+const bar = b => (soccer(b) ? Infinity : GOOD);
+const tier = b => (b.ev >= bar(b) ? 2 : b.ev >= 0 ? 1 : 0);
 const goodAt = b => {
-  const d = 1 + (b.lose + GOOD) / b.win,
+  const d = 1 + (b.lose + (soccer(b) ? 0 : GOOD)) / b.win,
     x = Math.ceil((d >= 2 ? (d - 1) * 100 : -100 / (d - 1)) - 1e-6);
   return x > -100 && x < 100 ? 100 : x;
 };
 // the worst American odds that still clear it
 const need = b => beat2(b)?.now ?? goodAt(b);
+const goodWord = b => (soccer(b) ? 'Break-even' : 'Good');
+const sayNeed = b => (b.kal ? `${goodWord(b)} at ${kmax(b)}¢ or lower` : `${goodWord(b)} at ${sg(need(b))} or better`);
 // Our own projections, from this season's scores (model.mjs). A second opinion only: they never change a score or the lock.
 let MD = null;
 const phi = z => {
@@ -466,18 +471,28 @@ function kalProps() {
 }
 const kalFor = (r, g) => kalProps().get([g.k, g.a, nameKey(PP.who[r[1]][0]), r[3]].join('|')) || [];
 const rawChance = (r, sp, line) => (r[3] === 'ftd' ? r[4] : moreThan(r[4], line, PP.v[sp][r[3]] || 1.05));
-// Our best estimate: halfway between our number and Kalshi's price for the nearest line. Without a Kalshi price it is ours alone.
+// How much of our own number goes into a prop's win chance. The rest is Kalshi's price. On 86,981 Kalshi prices from this fall
+// (research/blend.py) ours helped a little in the NBA and not at all in the NFL. An even mix lost 10% on NFL bets.
+// Hockey and first touchdowns are not tested yet, so they get a small share.
+const OURS = { NBA: 0.3, NFL: 0 };
+const ourShare = (sp, s) => (s === 'ftd' ? 0.2 : (OURS[sp] ?? 0.2));
+// Our best estimate: mostly Kalshi's price for the nearest line. Without a Kalshi price it is ours alone.
 function fairChance(r, g, line) {
   const q = mid01(rawChance(r, g.sp, line)),
     K = kalFor(r, g);
   if (!K.length) return { q, own: q };
   const k = K.reduce((a, b) => (Math.abs(b.line - line) < Math.abs(a.line - line) ? b : a)),
     d = logit(mid01(k.m)) - logit(mid01(rawChance(r, g.sp, k.line)));
-  return { q: unlogit(logit(q) + d / 2), own: q, k: k.line === line || r[3] === 'ftd' ? k : null, near: k };
+  return {
+    q: unlogit(logit(q) + d * (1 - ourShare(g.sp, r[3]))),
+    own: q,
+    k: k.line === line || r[3] === 'ftd' ? k : null,
+    near: k,
+  };
 }
-// The worst price still worth taking, with 3% to spare (6% when nobody else's price backs us up)
+// The worst price still worth taking, with 3% to spare (10% when there is no Kalshi price, because our numbers alone lost 2% to it)
 function needs(q, backed) {
-  const d = (backed ? 1.03 : 1.06) / Math.min(0.97, Math.max(0.01, q)),
+  const d = (backed ? 1.03 : 1.1) / Math.min(0.97, Math.max(0.01, q)),
     x = d >= 2 ? (d - 1) * 100 : -100 / (d - 1),
     s = Math.abs(x) >= 1000 ? 50 : Math.abs(x) >= 300 ? 10 : 5,
     v = Math.ceil(x / s) * s;
@@ -520,7 +535,7 @@ const what = (s, line, side) =>
           : `${side ? 'Under' : 'Over'} ${line} ${STAT[s][1]}`;
 const cautious = (r, g) => !!PP.who[r[1]][2] || INJ[g.sp]?.[nameKey(PP.who[r[1]][0])] === 'Questionable';
 function bestProps(G) {
-  // Kalshi's player prices that look too low, both sides
+  // The Kalshi player prices closest to paying off, both sides. Few are good, since Kalshi is hard to beat. The rest say what price to look for elsewhere.
   const out_ = [];
   for (const r of PP.rows) {
     const g = G.get(r[0]);
@@ -533,13 +548,13 @@ function bestProps(G) {
         const c = side ? k.no : k.yes,
           q = side ? 1 - f : f,
           ev = q / kfee(c) - 1;
-        if (c < 0.15 || c > 0.85 || ev < 0.03) continue;
+        if (c < 0.25 || c > 0.75 || ev < -0.05) continue;
         out_.push({ r, g, side, line: k.line, c, q, own: side ? 1 - own : own, m: side ? 1 - k.m : k.m, ev });
       }
     }
   }
   const seen = {};
-  return out_.sort((a, b) => b.ev * b.q - a.ev * a.q).filter(x => (seen[x.r[1]] = (seen[x.r[1]] || 0) + 1) <= 1);
+  return out_.sort((a, b) => b.ev - a.ev).filter(x => (seen[x.r[1]] = (seen[x.r[1]] || 0) + 1) <= 1);
 }
 // The same props as bets the top 10 can rank. Half the value counts there, because these have no track record yet.
 const propBet = x => ({
@@ -577,8 +592,8 @@ const market = g => {
 // they have a record of their own. Expert picks are shown but do not move the order, because we have no past picks to test them on.
 const growth = (ev, odds) => (ev > 0 ? (ev * ev) / (2 * (dec(odds) - 1)) : ev);
 const score = b => {
-  const ev = b.m === 'prop' ? b.ev / 2 : b.ev;
-  return { b, p: popular(b), t: tier({ ev: b.m === 'prop' ? ev + GOOD / 2 : ev }), all: growth(ev, b.odds) };
+  const ev = b.m === 'prop' && b.ev > 0 ? b.ev / 2 : b.ev;
+  return { b, p: popular(b), t: tier(b), all: growth(ev, b.odds) };
 };
 function pickTen(L) {
   const R = L.filter(b => b.odds <= 400)
@@ -616,9 +631,9 @@ const short = (b, bare_) => {
 };
 // Good now: priced in your favor, in line with the other books, and not overtaken by live prices
 const steady = b => !offLine(b) && !moved(b.g, b.m) && !beat2(b)?.bad;
-const isGood = b => b.ev >= GOOD && steady(b);
+const isGood = b => b.ev >= bar(b) && steady(b);
 const goodFor = B => rankEV(B.filter(isGood));
-const kalGood = g => rankEV(kal.filter(b => b.g === g && b.ev >= GOOD && !lag(b) && !oldKal(b)))[0];
+const kalGood = g => rankEV(kal.filter(b => b.g === g && b.ev >= bar(b) && !lag(b) && !oldKal(b)))[0];
 const longName = b =>
   b.kp || b.prop
     ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}`

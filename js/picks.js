@@ -34,7 +34,7 @@ function verdict(b, t) {
     if (!(c >= 0.01 && c <= 0.99)) return 'Type the price in cents, from 1 to 99.';
     const r = kalJudge(b.g, b.m, b.side, b.line, c);
     if (!r) return 'Nothing to compare that with yet.';
-    return `${word3(r)} ${cents(c)} is worth ${r.ev > 0 ? '+' : ''}${cash(r.ev * 100)} per $100 after the fee. It is good at ${kmax(r)}¢ or lower.`;
+    return `${word3(r)} ${cents(c)} is worth ${r.ev > 0 ? '+' : ''}${cash(r.ev * 100)} per $100 after the fee. It is ${goodWord(b).toLowerCase()} at ${kmax(r)}¢ or lower.`;
   }
   t = String(t ?? '')
     .replace(/[−–]/g, '-')
@@ -48,7 +48,7 @@ function verdict(b, t) {
   const lv = Date.now() - asked < 6e5 ? liveBet(b.g, b.m, b.side, b.line, o) : null,
     r = lv || price(D, b.g, b.m, b.side, b.line, o);
   if (!r) return 'Nothing to compare that with yet.';
-  return `${word3(r)} ${sg(o)} is worth ${r.ev > 0 ? '+' : ''}${cash(r.ev * 100)} per $100 ${lv ? 'against live prices' : 'against the latest odds refresh'}. It is good at ${sg(goodAt(r))} or better.`;
+  return `${word3(r)} ${sg(o)} is worth ${r.ev > 0 ? '+' : ''}${cash(r.ev * 100)} per $100 ${lv ? 'against live prices' : 'against the latest odds refresh'}. It is ${goodWord(b).toLowerCase()} at ${sg(goodAt(r))} or better.`;
 }
 const askBox = b => {
   const k = id(b);
@@ -92,11 +92,11 @@ function care(b) {
 function note(b) {
   if (b.kp)
     return `<span class="note"><span>From ${kalFrom()}</span><b>Good at ${orBetter(b.q, true)} or better at any book</b></span>`;
-  if (b.kal) return `<span class="note"><span>From ${kalFrom()}</span><b>Good at ${kmax(b)}¢ or lower</b></span>`;
+  if (b.kal) return `<span class="note"><span>From ${kalFrom()}</span><b>${sayNeed(b)}</b></span>`;
   const w = b.live ? '' : from(b.m === 'prop' ? { sp: 'Props' } : b.g);
   const n = !b.live && b.side < 2 && D.books[b.book] === 'DraftKings' && now.get(b.g)?.[b.m],
     cur = n && (b.m === 'ml' ? sg(n[b.side]) : (b.m === 'total' ? n[0] : sg(b.side ? -n[0] : n[0])) + ' at ' + sg(n[1 + b.side]));
-  return `<span class="note${b.live || cur ? ' lv' : ''}"><span>${b.live ? 'Latest price' : cur ? 'Latest: ' + cur : 'Not live' + (w ? ', from ' + w : '')}</span><b>Good at ${sg(need(b))} or better</b></span>`;
+  return `<span class="note${b.live || cur ? ' lv' : ''}"><span>${b.live ? 'Latest price' : cur ? 'Latest: ' + cur : 'Not live' + (w ? ', from ' + w : '')}</span><b>${sayNeed(b)}</b></span>`;
 }
 let pmore = 12;
 const oursText = b => {
@@ -284,7 +284,10 @@ function ten(games) {
         const b = r.b,
           p = r.p,
           x = [];
-        if (b.kp) x.push(`Our numbers say ${pc(b.kp.own)} and Kalshi says ${pc(b.kp.m)}, so this uses the middle.`);
+        if (b.kp)
+          x.push(
+            `Our numbers say ${pc(b.kp.own)} and Kalshi says ${pc(b.kp.m)}. This leans on Kalshi, which has been the better guess.`,
+          );
         else if (p.text)
           x.push(
             (b.m === 'prop' && !p.yes.length ? 'Experts are on the other side' : 'Backed by ' + p.text) +
@@ -319,7 +322,7 @@ function ten(games) {
         ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.`
         : mine
           ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.'
-          : 'Every spread, moneyline, total and player prop together, ranked by value and how steady the payout is. A good price is one that should earn 3% or more. We replayed this method on 9,296 past college football games: bets worth 3% or more made about 5%, give or take 3, and bets worth less than 2% only broke even. Expert picks are shown but do not change the order. Game bets use whichever sportsbook pays best. Player props count half their value until they have a record. Player props use Kalshi, where our free prop prices come from.') +
+          : 'Every spread, moneyline, total and player prop together, ranked by value and how steady the payout is. A good price is one that should earn 3% or more. We replayed this method on 9,296 past college football games: bets worth 3% or more made about 5%, give or take 3, and bets worth less than 2% only broke even. Expert picks are shown but do not change the order. Game bets use whichever sportsbook pays best. Soccer is never called good, because the same bets lost about 4% on past matches. Player props count half their value until they have a record. They use Kalshi, where our free prop prices come from.') +
     (LV || mine ? ' At most two come from any one game.' : ' Each game can have up to two game bets and two player props.');
   const m = A.filter(b => !['ml', 'prop'].includes(b.m) && !T.some(r => r.b === b))
     .map(b => [b, popular(b)])

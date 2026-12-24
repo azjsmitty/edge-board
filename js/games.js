@@ -56,9 +56,9 @@ function detail(g) {
   if (st_) x.push(`Odds from ${st_[0]}, ${ago(st_[1])}.`);
   const pr = PP?.rows ? bestProps(new Map([[g.id, g]])).slice(0, 3) : [];
   return `<div class="det"><div><h2>${esc(match(g))}</h2><p class="dim">${esc(g.sp)}. ${esc(when(g))}.${g.wx ? ' ' + esc(g.wx) + '.' : ''}</p></div>
-<div class="pickbox${best || kb ? '' : ' no'}">${best ? `<b>${esc(cap(short(best)))} at ${sg(best.odds)}</b>${esc(D.books[best.book])}. Good at ${sg(need(best))} or better. Wins about ${Math.round(best.q * 100)}%, worth +${cash(best.ev * 100)} per $100.` : kb ? `<b>${esc(cap(short(kb)))} at ${cents(kb.cents)}</b>Kalshi. Good at ${kmax(kb)}¢ or lower. Wins about ${Math.round(kb.q * 100)}%.` : `<b>No good price yet</b>Every price here is a little worse than it should be. The table below shows what each bet needs.`}${best || kb ? acts(best || kb) : ''}</div>
+<div class="pickbox${best || kb ? '' : ' no'}">${best ? `<b>${esc(cap(short(best)))} at ${sg(best.odds)}</b>${esc(D.books[best.book])}. ${sayNeed(best)}. Wins about ${Math.round(best.q * 100)}%, worth +${cash(best.ev * 100)} per $100.` : kb ? `<b>${esc(cap(short(kb)))} at ${cents(kb.cents)}</b>Kalshi. ${sayNeed(kb)}. Wins about ${Math.round(kb.q * 100)}%.` : `<b>No good price yet</b>${three ? 'We don’t call soccer prices good, because in past matches the ones that looked good lost money.' : 'Every price here is a little worse than it should be.'} The table below shows what each bet needs.`}${best || kb ? acts(best || kb) : ''}</div>
 ${facts.length ? `<div class="three">${facts.map(f => `<div><b>${esc(f[0])}</b>${f[1]}</div>`).join('')}</div>` : ''}
-<div><h3>Price to beat</h3><table class="bk"><thead><tr><th scope="col">Bet</th><th scope="col">Best price</th><th scope="col">Good at, or better</th></tr></thead><tbody>${[
+<div><h3>Price to beat</h3><table class="bk"><thead><tr><th scope="col">Bet</th><th scope="col">Best price</th><th scope="col">${three ? 'Break-even' : 'Good'} at, or better</th></tr></thead><tbody>${[
     'spread',
     'ml',
     'total',
@@ -163,7 +163,7 @@ ${(three ? [0, 1, 2] : [0, 1])
     return `<div class="tm">${t ? chip(t) + `<span${/\S{10}/.test(t.n) ? ' class="ln"' : ''}>${esc(t.n)}</span>` : '<span class="ab" style="background:#fff" aria-hidden="true"></span><span>Draw</span>'}</div>${['spread', 'ml', 'total'].map(m => (x === 2 && m !== 'ml' ? '<div></div>' : cell(m, x))).join('')}`;
   })
   .join('')}</div>
-${good.length ? `<p class="gp"><b>Good price: ${esc(short(good[0]))}.</b> ${sg(good[0].odds)} at ${esc(D.books[good[0].book])}. Good at ${sg(need(good[0]))} or better.</p>` : kb ? `<p class="gp"><b>Good price: ${esc(short(kb))}.</b> ${cents(kb.cents)} at Kalshi. Good at ${kmax(kb)}¢ or lower.</p>` : B.some(b => b.ev >= 0 && steady(b)) ? (b => `<p class="gp no">Closest: ${esc(short(b))}, ${sg(b.odds)} at ${esc(D.books[b.book])}. About break-even. Good at ${sg(need(b))} or better.</p>`)(rankEV(B.filter(steady))[0]) : `<p class="gp no">No good price yet.${mv ? ' DraftKings has moved since these prices loaded.' : ''}</p>`}
+${good.length ? `<p class="gp"><b>Good price: ${esc(short(good[0]))}.</b> ${sg(good[0].odds)} at ${esc(D.books[good[0].book])}. ${sayNeed(good[0])}.</p>` : kb ? `<p class="gp"><b>Good price: ${esc(short(kb))}.</b> ${cents(kb.cents)} at Kalshi. ${sayNeed(kb)}.</p>` : B.some(b => b.ev >= 0 && steady(b)) ? (b => `<p class="gp no">Closest: ${esc(short(b))}, ${sg(b.odds)} at ${esc(D.books[b.book])}. ${soccer(b) ? '' : 'About break-even. '}${sayNeed(b)}.</p>`)(rankEV(B.filter(steady))[0]) : `<p class="gp no">No good price yet.${mv ? ' DraftKings has moved since these prices loaded.' : ''}</p>`}
 <button type="button" class="more1" data-open="${esc(g.id)}" ${wide.matches ? `aria-pressed="${on}"` : `aria-expanded="${open}"`}>${wide.matches ? (on ? 'Showing every price' : 'See every price') : open ? 'Hide details' : 'Every sportsbook and details'}</button>${open ? detail(g) : ''}</article>`;
     }).join('') ||
     `<p style="padding:20px 0">${st.sport === 'saved' && !f ? 'No saved games yet. Tap the star next to a game to keep it here.' : 'No games match. Try another team or sport.'}</p>`;
@@ -229,7 +229,7 @@ function dots(g, m, s) {
     .map(x => {
       const p = X(x.ev),
         n = (at[p >> 1] = (at[p >> 1] || 0) + 1);
-      return `<i class="${x.ev >= GOOD ? 'g' : ''}${x.n === FAN ? ' f' : ''}" style="left:${p}%;margin-top:${(n - 1) * -5}px" title="${esc(x.n + ' ' + x.t)}"></i>`;
+      return `<i class="${x.ev >= bar({ g }) ? 'g' : ''}${x.n === FAN ? ' f' : ''}" style="left:${p}%;margin-top:${(n - 1) * -5}px" title="${esc(x.n + ' ' + x.t)}"></i>`;
     })
     .join('')}</button><p class="sm dim" hidden>${esc(t)}.</p>`;
 }
@@ -322,13 +322,7 @@ function sheet() {
       .sort((a, b) => b[1].score - a[1].score)[0],
     C = changes(up);
   const px = best && (best.kal || best.kp ? `${cents(best.cents)} at Kalshi` : `${sg(best.odds)} at ${D.books[best.book]}`),
-    gd =
-      best &&
-      (best.kp
-        ? `Good at ${orBetter(best.q, true)} or better at any book.`
-        : best.kal
-          ? `Good at ${kmax(best)}¢ or lower.`
-          : `Good at ${sg(need(best))} or better.`);
+    gd = best && (best.kp ? `Good at ${orBetter(best.q, true)} or better at any book.` : sayNeed(best) + '.');
   out('sheet').innerHTML =
     `<div class="bestb"><p class="lab">Best bet ${esc(word_)}</p>${best ? `<h2>${esc(longName(best))}</h2><p><b>${esc(px)}.</b> ${esc(gd)}</p><p class="sm dim">${esc(match(best.g))}, ${esc(when(best.g))}. Wins about ${Math.round(best.q * 100)}%.</p>${acts(best).replace(/<\/div>$/, '<a class="sm" href="#ten">Top 10</a></div>')}` : `<h2>Nothing good enough yet</h2><p>No price ${esc(word_)} clears our bar. Passing is a fine bet.</p><a class="sm" href="#ten">Top 10</a>`}</div>
 ${skip ? `<div><p class="lab">Skip this one</p><p><b>${esc(longName(skip[0]))} at ${sg(skip[0].odds)}.</b> ${esc(cap(skip[1].text.split(',')[0]))} like it, but the best price loses about ${cash(-skip[0].ev * 100)} per $100.</p></div>` : ''}

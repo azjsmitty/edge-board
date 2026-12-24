@@ -39,12 +39,7 @@ async function picture(L, title) {
     },
     px = b => (b.kal || b.kp ? cents(b.cents) : sg(b.odds)),
     bk = b => (b.kal || b.kp ? 'Kalshi' : D.books[b.book]),
-    gd = b =>
-      b.kp
-        ? `Good at ${orBetter(b.q, true)} or better`
-        : b.kal
-          ? `Good at ${kmax(b)}¢ or lower`
-          : `Good at ${sg(need(b))} or better`;
+    gd = b => (b.kp ? `Good at ${orBetter(b.q, true)} or better` : sayNeed(b));
   x.fillStyle = '#fff';
   x.fillRect(0, 0, W_, H);
   x.fillStyle = '#0b6b3a';

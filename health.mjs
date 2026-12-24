@@ -33,6 +33,8 @@ for (const k in NAMES) {
     ok: o === 'success' || (o === 'skipped' && was.ok !== false) || (!o && was.ok !== false),
     at: o === 'success' ? now : was.at || null,
   };
+  if (k === 'train' && out.parts[k].ok)
+    out.parts[k].at = new Date(read('props/training.json', { at: 0 }).at * 1000).toISOString();
   if (!out.parts[k].ok) out.parts[k].since = was.since || now;
 }
 writeFileSync('health.json', JSON.stringify(out));

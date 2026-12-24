@@ -150,7 +150,7 @@ function feeds() {
     late = ([, t, max, , ok]) => ok === false || (max < 1e6 && h(t) > max);
   out('feeds').innerHTML = L.map(
     x =>
-      `<li><span>${esc(x[0])}</span><span class="${late(x) ? 'bad' : ''}">${x[1] ? ago(x[1]) : 'not loaded'}${late(x) ? ', behind' : x[3] ? `, ${x[3]}` : ''}</span></li>`,
+      `<li><span>${esc(x[0])}</span><span class="${late(x) && (x[1] || checked) ? 'bad' : ''}">${x[1] ? ago(x[1]) : checked ? 'not loaded' : 'loading'}${late(x) && (x[1] || checked) ? ', behind' : x[3] ? `, ${x[3]}` : ''}</span></li>`,
   ).join('');
   const bad = L.filter(x => late(x) && (x[0] !== 'Kalshi prices' || checked)).map(x => x[0].toLowerCase());
   $('warn').hidden = !HL || !bad.length;

@@ -28,9 +28,9 @@ def run(w):
   if w<700:g.locator('[data-open]').nth(0).click()
   ck('dots',g.locator('.dots').count()==6);d=g.locator('.dots').first;d.click();ck('dots text',d.locator('xpath=following-sibling::p').is_visible());d.scroll_into_view_if_needed();sh(1)
   nav('my');ck('empty state',g.is_visible('#myempty') and not g.is_visible('#myhas'));sh(2)
-  nav('ten');g.locator('#tenlist [data-took]',has_text='I took it').first.click();0;sh(3)
+  nav('players');g.locator('#pllist [data-took]',has_text='I took it').first.click();0;sh(3)
   ck('kalshi label','cents' in g.inner_text('#tol'));g.fill('#to','xx');g.click('#tform .main');ck('bad price stays',g.locator('#dlg[open]').count()==1 and 'cents' in g.inner_text('#tmsg'));g.fill('#to','66');g.fill('#tm','50');0;g.click('#tform .main');ck('saved toast','saved' in g.inner_text('#toast').lower())
-  ck('marked taken',g.locator('#tenlist .did').count()==1)
+  g.clock.run_for(300);ck('marked taken',g.locator('#pllist .did').count()==1);nav('ten')
   # a game bet with an edited price, then a parlay from the slip
   x=g.locator('#tenlist .pick',has_text='Tulane').first;x.locator('[data-took]').click();g.fill('#to','110');g.click('#tform .main')
   for i in(0,1):g.locator('#tenlist .add').nth(i).click()

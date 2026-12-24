@@ -224,14 +224,14 @@ function alerts() {
   const G = new Map(live().map(g => [g.id, g])),
     L = [
       ...liveBets
-        .filter(b => b.ev >= GOOD && !lag(b) && !offLine(b))
+        .filter(b => b.ev >= bar(b) && !lag(b) && !offLine(b))
         .map(b => ['L' + bare(b), `${label(D, b)}, ${sg(b.odds)} at DraftKings`, match(b.g), '#ten']),
       ...kal
-        .filter(b => b.ev >= GOOD && !lag(b) && !oldKal(b))
+        .filter(b => b.ev >= bar(b) && !lag(b) && !oldKal(b))
         .map(b => ['K' + bare(b), `${label(D, b)}, ${cents(b.cents)} at Kalshi`, match(b.g), '#ten']),
       ...(PP?.rows
         ? bestProps(G)
-            .filter(x => x.ev > 0.06)
+            .filter(x => x.ev >= GOOD)
             .map(x => [
               'P' + x.r[0] + x.r[1] + x.r[3] + x.line + x.side,
               `${PP.who[x.r[1]][0]}, ${what(x.r[3], x.line, x.side).toLowerCase()}, ${cents(x.c)} at Kalshi`,

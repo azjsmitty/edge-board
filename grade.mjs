@@ -87,7 +87,7 @@ const sum = B => {
   };
 };
 const B = L.bets,
-  good = b => b.e >= 0.03,
+  good = b => b.e >= 0.03 && !['Premier League', 'MLS', 'Champions League'].includes(b.sp), // soccer is never called good
   liked = b => b.w != null && b.w > 50;
 const monday = k => {
   const d = new Date(k + 'T12:00Z');
