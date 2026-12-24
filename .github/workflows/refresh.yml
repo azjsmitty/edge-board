@@ -1,0 +1,43 @@
+name: Refresh the odds
+on:
+  schedule:
+    - cron: '47 14 * * *' # 7:47 AM Denver in winter, 8:47 AM in summer, after the expert picks arrive
+  push:
+    branches: [main]
+    paths: [extras.json]
+  workflow_dispatch: # the "Run workflow" button
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node update.mjs
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          MERGE_ONLY: ${{ github.event_name == 'push' && '1' || '0' }}
+      - name: Save the new odds
+        run: |
+          git config user.name "Edge board refresh"
+          git config user.email "actions@users.noreply.github.com"
+          git add data.json lines.json
+          git diff --cached --quiet || git commit -m "Refresh odds"
+          git push
+      - run: mkdir site && cp index.html app.js engine.js data.json lines.json site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

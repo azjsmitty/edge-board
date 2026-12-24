@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Edge board</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0e2a);--ink:light-dark(#0d1238,#eef0ff);--dim:light-dark(#565c85,#a9afd8);--line:light-dark(#dcdff4,#2a2f62);--soft:light-dark(#f0f2ff,#141940);--blue:#1d2fd6;--bar:light-dark(#1d2fd6,#7f8cff);--flag:#ffd93b;--gold:light-dark(#e2ae00,#ffd93b);--wc:light-dark(#0d1238,#eef0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:116px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Saira Semi Condensed","Arial Narrow",Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3,p,ul{margin:0}h2{font-size:clamp(29px,4vw,40px);font-weight:800;line-height:1.05;margin-bottom:8px}h3{font-size:19px;font-weight:600;line-height:1.3}ul{padding:0;list-style:none}
+.band{padding:clamp(32px,4.5vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:auto}.dim{color:var(--dim)}.sm{font-size:15px}.lead{max-width:66ch;margin-bottom:18px}
+button,select,input{font:inherit;font-size:16px;color:inherit}select,input:not([type=range]){min-height:46px;width:100%;padding:0 12px;background:var(--bg);border:1px solid var(--dim);border-radius:8px}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid light-dark(#0d1238,#ffd93b);outline-offset:2px}a{color:inherit}
+.row{display:flex;gap:8px;overflow-x:auto;padding:4px;margin:-4px;scrollbar-width:none}.row button{flex:none;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="foot" viewBox="0 0 24 24"><path d="M1.5 12Q12 .5 22.5 12 12 23.5 1.5 12Z" fill="currentColor"/><path d="M7.5 12h9M9.5 10v4M12 10v4M14.5 10v4" stroke="var(--cut)" stroke-width="1.4"/></symbol>
+<symbol id="hoop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor"/><path d="M12 1.5v21M1.5 12h21M4.6 4.6Q11 12 4.6 19.4M19.4 4.6Q13 12 19.4 19.4" stroke="var(--cut)" stroke-width="1.4" fill="none"/></symbol>
+<symbol id="socc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor"/><path d="M12 7.6l4.2 3-1.6 5H9.4l-1.6-5z" fill="var(--cut)"/><path d="M12 7.6V1.8M16.2 10.6l5.6-1.8M14.6 15.6l3.4 4.8M9.4 15.6L6 20.4M7.8 10.6L2.2 8.8" stroke="var(--cut)" stroke-width="1.4"/></symbol>
+<symbol id="puck" viewBox="0 0 24 24"><path d="M2 9v6c0 6 20 6 20 0V9z" fill="currentColor"/><ellipse cx="12" cy="9" rx="10" ry="4" fill="currentColor" stroke="var(--cut)" stroke-width="1.2"/></symbol>
+<symbol id="any" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor"/></symbol></defs></svg>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:#0d1238;color:#fff}nav .in{display:flex;align-items:center;gap:4px 22px;flex-wrap:wrap;padding:8px 0}nav h1{font-size:25px;font-weight:800;line-height:1.1;margin-right:auto}
+nav .links{display:flex;overflow-x:auto;scrollbar-width:none;gap:20px}nav a[hidden]{display:none}nav a{flex:none;text-decoration:none;font-size:16px;line-height:40px}nav a:hover{text-decoration:underline;text-underline-offset:6px}
+#top{background:var(--blue);color:#fff;--cut:#1d2fd6;padding-top:20px}#top .dim{color:#ccd2ff}#top :focus-visible{outline-color:#fff}
+#top button{background:none;border-color:#7884f5;color:#fff}#top button[aria-pressed=true]{background:#fff;color:#0d1238;border-color:#fff}#sports button{display:flex;align-items:center;gap:8px}#sports svg{width:18px;height:18px}
+#sports button[aria-pressed=true]{--cut:#fff}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:center;margin-top:30px}
+#pick{font-size:clamp(42px,7vw,68px);font-weight:800;line-height:1;margin:6px 0 16px}
+.price{display:inline-flex;align-items:baseline;gap:10px;background:var(--flag);color:#0d1238;font-weight:800;font-size:26px;line-height:1.2;padding:8px 16px;border-radius:8px}.price small{font-size:17px;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 34px;margin:20px 0}.facts b{display:block;font-size:30px;line-height:1.1}
+#why li{padding:8px 0;border-top:1px solid #4d5bea}#balls{display:grid;grid-template-columns:repeat(10,1fr);gap:7px}#balls svg{width:100%;aspect-ratio:1;display:block;color:#4353ea}#balls .on{color:var(--flag)}
+#top .add{background:#fff;color:#0d1238;border:0;font-weight:600;min-height:47px}#top .buy{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}#balls{max-width:330px;gap:5px}.facts{gap:4px 24px}nav .links{width:100%}}
+</style>
+<nav><div class="in" style="width:min(90vw,calc(100vw - 32px))"><h1>Edge board</h1><div class="links"><a href="#ten">Top 10</a><a href="#ten" data-who="live">Live</a><a href="#ten" data-who="fan">FanDuel</a><a href="#picks">All bets</a><a href="#hot" hidden>Hot hands</a><a href="#money" hidden>Public money</a><a href="#games">Games</a><a href="#check">Check a price</a><a href="#record">Record</a></div></div></nav>
+<header id="top" class="band"><div class="in">
+<div class="row" id="sports" aria-label="Sport"></div><div class="row" id="days" aria-label="Day" style="margin-top:6px"></div>
+<div class="hero"><div><p class="dim" id="lk">Lock of the day</p><p id="pick">Loading odds…</p><div id="lockbody"></div></div>
+<div><div id="balls" role="img" aria-label=""></div><p class="sm" id="ballcap" style="margin-top:14px"></p></div></div>
+</div></header>
+
+<style>
+#ten{background:var(--soft)}#tenlist .pick{display:grid;grid-template-columns:52px minmax(0,1.25fr) minmax(0,1.6fr) 64px 48px;gap:8px 20px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.pick .more{grid-column:3;grid-row:1}.pick .sc{grid-column:4;grid-row:1;text-align:right;line-height:1.1}.pick .add{grid-column:5;grid-row:1;width:48px;font-size:24px;line-height:1}.rk{font-size:44px;font-weight:800;line-height:1;color:var(--bar)}.sc b{display:block;font-size:30px;font-weight:800}
+.mix{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:light-dark(#d3d9fa,#262c60);margin-bottom:5px}.mix i{display:block}
+.mix i{background:var(--bar)}.mix .bk{background:var(--gold)}.mix .wc{background:var(--wc)}.key{display:flex;flex-wrap:wrap;gap:4px 20px;margin-bottom:14px}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;background:var(--c)}.turn{padding:18px 0 10px;font-weight:600;border-top:1px solid var(--line)}
+@media(max-width:700px){#tenlist .pick{grid-template-columns:34px minmax(0,1fr) auto 48px;gap:8px 12px}.pick .more{grid-column:1/-1;grid-row:2}.pick .sc{grid-column:3}.pick .add{grid-column:4}.rk{font-size:32px}.sc b{font-size:26px}}
+</style>
+<section class="band" id="ten"><div class="in"><div class="row" id="who" aria-label="Sportsbook" style="margin-bottom:22px"></div><h2 id="tenhead">Top 10 bets of the day</h2><p class="lead dim" id="tenlead"></p>
+<p class="key sm" id="key"></p><ol id="tenlist" style="list-style:none;margin:0;padding:0"></ol><p class="sm" id="tencut" style="margin-top:14px"></p><p class="sm" id="tenmiss" style="margin-top:10px"></p></div></section>
+
+<style>
+.ctl{display:grid;gap:8px;margin-bottom:6px}.grp{margin:30px 0 4px;font-size:23px;font-weight:800}
+.bet{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1.7fr) 92px 48px;gap:6px 22px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.track{height:12px;background:light-dark(#dfe3fb,#262c60);border-radius:6px;overflow:hidden}.track i{display:block;height:100%;background:var(--bar)}.track.m i{background:light-dark(#e2ae00,#ffd93b)}
+.ev{font-weight:800;font-size:22px;line-height:1.2;text-align:right}.up{background:var(--flag);color:#0d1238;padding:0 8px;border-radius:5px}.ev .sm{font-weight:400}
+.add{padding:0;font-size:16px}.bet .add{width:48px;font-size:24px;line-height:1}
+.tune{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px;padding:20px;background:var(--soft);border-radius:12px}.tune input[type=range]{width:100%;min-height:44px;accent-color:#1d2fd6}
+@media(max-width:700px){.bet{grid-template-columns:minmax(0,1fr) auto 48px;gap:8px 12px}.bet>:nth-child(2){grid-column:1/-1;order:4}.tune{grid-template-columns:minmax(0,1fr);gap:8px}}
+</style>
+<section class="band" id="picks"><div class="in"><h2>All bets, ranked your way</h2><p class="lead dim" id="tabnote"></p>
+<div class="ctl"><div class="row" id="tabs"></div><div class="row" id="types"></div></div><div id="list"></div>
+<div class="tune"><span hidden><b id="exv"></b><input type="range" id="ex"><b id="mov"></b><input type="range" id="mo"></span><label>Stake, in dollars<input id="stake" type="number" min="1" inputmode="decimal"></label></div>
+</div></section>
+
+<style>#props{background:var(--soft)}#props .track{background:light-dark(#d3d9fa,#262c60)}.yes{grid-template-columns:minmax(0,1.35fr) minmax(0,1.7fr) 112px}@media(max-width:700px){.yes{grid-template-columns:minmax(0,1fr) auto}}</style>
+<section class="band" id="props" hidden><div class="in"><h2>Prop bets</h2><p class="lead dim">Bets on players and moments, best value first. Books disagree more on props, so the gaps are bigger, but they also close fast and limits are lower. The lock never comes from here.</p>
+<div class="row" id="pkinds"></div><div id="plist" style="margin-top:14px"></div><p class="sm dim" id="pstamp" style="margin-top:14px"></p></div></section>
+
+<style>
+#hot{background:var(--flag);color:#0d1238}#hot :focus-visible{outline-color:#0d1238}#hands{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}.hand{background:#fff;border-radius:14px;padding:20px}.run{font-size:29px;font-weight:800;line-height:1.05;margin:10px 0 8px;color:#1d2fd6}.hand li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #dcdff4}.hand ul{margin-top:14px}.hand li span:last-child{text-align:right;flex:none}
+</style>
+<section class="band" id="hot" hidden><div class="in"><h2>Hot hands</h2><p class="lead">People on a published winning run, with their next bets at the best price on this board. The lock ignores these runs, because a streak says little about the next pick.</p><div id="hands"></div></div></section>
+
+<style>
+.gtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:16px;align-items:end;margin-bottom:14px}
+.game{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}.gh{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--soft);font-size:15px}
+.gg{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:8px;padding:12px 16px;align-items:center}.gg>.c{font-size:14px;color:var(--dim);text-align:center}.nowl{padding:0 16px 12px}.sbox{flex:none;min-width:170px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}.sbox div{display:flex;justify-content:space-between;gap:16px;font-size:18px}.tm{font-weight:600;font-size:19px;line-height:1.15;overflow-wrap:break-word}
+.cell{padding:5px 4px;min-height:54px;line-height:1.2;text-align:center;width:100%;border-color:light-dark(#c3c9ee,#3a4080)}.cell b{display:block;font-size:18px}.cell span{font-size:13px;color:var(--dim)}.cell.good{background:var(--flag);border-color:var(--flag);color:#0d1238}.cell.good span{color:#3c3a12}.cell[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.cell[aria-pressed=true] span{color:#dfe3ff}.none{text-align:center;color:var(--dim)}
+.game summary{cursor:pointer;padding:12px 16px;border-top:1px solid var(--line);font-weight:600}.game details>div{padding:4px 16px 16px}.game table{width:100%;border-collapse:collapse;margin-bottom:14px;font-size:16px}.game th,.game td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}.game th{font-weight:600;font-size:15px}.game td b{background:var(--flag);color:#0d1238;padding:1px 6px;border-radius:4px}
+@media(max-width:700px){.gtop{grid-template-columns:minmax(0,1fr)}.gg{padding:10px;gap:6px;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr))}.tm{font-size:16px}.cell b{font-size:16px}.gh{padding:9px 10px}.game summary,.game details>div{padding-left:10px;padding-right:10px}.game table{font-size:14px}}
+</style>
+<section class="band" id="games"><div class="in"><div class="gtop"><div><h2>Every game</h2><p class="dim" style="max-width:66ch">Each button shows the best line and price across the books, and which book has it. Yellow means the price is in your favor. Tap to add it to your slip.</p></div><label class="sm">Find a team<input id="find" type="search" placeholder="Broncos"></label></div><p class="sm dim" id="live"></p><div id="scores"></div><div id="board"></div></div></section>
+
+<style>.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px)}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}.sp{padding:12px 0;border-top:1px solid var(--line)}.pair{display:grid;grid-template-columns:54px minmax(0,1fr) 46px;gap:10px;align-items:center;font-size:15px}.v{padding:12px 0;border-top:1px solid var(--line)}#money{background:var(--soft)}</style>
+<section class="band" id="money" hidden><div class="in two"><div><h2>Where the public is</h2><p class="dim" style="margin-bottom:14px">The most lopsided bets. When a side's share of the money is well above its share of bets, the larger wagers are on that side.</p><div id="splits"></div></div>
+<div><h2>What experts like</h2><p class="dim" style="margin-bottom:14px">NFL spread picks from up to 30 tracked experts at 15 outlets.</p><div id="experts"></div><h3 style="margin:28px 0 8px">Named shows and models</h3><div id="voices"></div></div></div></section>
+
+<style>#check{background:var(--blue);color:#fff}#check .dim{color:#ccd2ff}#check select,#check input{background:#fff;color:#0d1238;border:0}#check input:disabled{background:#8f9af5}#check :focus-visible{outline-color:#ffd93b}.form{display:grid;grid-template-columns:2fr 1.1fr 1.4fr 1fr 1fr;gap:12px}.form label{font-size:15px}#ans{font-size:clamp(24px,3.4vw,34px);font-weight:800;line-height:1.15;margin:26px 0 6px}@media(max-width:760px){.form{grid-template-columns:repeat(2,minmax(0,1fr))}.form label:first-child{grid-column:1/-1}}</style>
+<section class="band" id="check"><div class="in"><h2>Check a price</h2><p class="lead dim">Odds move all day. Type in what your app shows now to see if it is still in your favor.</p>
+<div class="form"><label>Game<select id="cg"></select></label><label>Bet type<select id="cm"></select></label><label>Side<select id="cs"></select></label><label>Line<input id="cl" type="number" step="0.5"></label><label>Odds<input id="co" type="number" step="1"></label></div>
+<p id="ans" aria-live="polite"></p><p id="ans2" class="dim"></p></div></section>
+
+<style>#hist li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}.tally{font-size:52px;font-weight:800;line-height:1;margin:8px 0 16px}</style>
+<section class="band" id="record"><div class="in two"><div><h2>Lock record</h2><p class="tally" id="tally"></p><ul id="hist"></ul><p class="sm dim" style="margin-top:10px">Every logged lock stays here, win or lose.</p></div>
+<div><h2>How bets are priced</h2>
+<p>Each sportsbook's odds are stripped of its built-in margin, then turned into a predicted score margin or total. Football games often end on 3 or 7, so those numbers get extra weight. Soccer prices include the draw.</p>
+<p style="margin-top:12px">A bet is judged against the middle price of the other books, never its own, so one out-of-date book can't skew it. A line far from all the others is flagged and never ranked. Value is what the bet would earn per $100 over many repeats if that win chance is right.</p>
+
+<p style="margin-top:12px">The Top 10 score is a judgment call: value counts most, then expert and public backing when picks are available, then win chance. None of this has been tested on past seasons.</p></div></div></section>
+<footer class="band" style="background:#0d1238;color:#fff;padding-block:28px"><div class="in sm"><p>No bet is safe, and a lock can lose. Prices here are snapshots, so confirm them in your app. For adults 21 and over. If betting stops being fun, call or text 1-800-GAMBLER.</p><p style="color:#a9afd8;margin-top:8px" id="src"></p></div></footer>
+
+<style>
+#slip{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0d1238;color:#fff;box-shadow:0 -1px 0 #3a4080}#slip .in{width:min(90vw,calc(100vw - 32px));padding-bottom:env(safe-area-inset-bottom,0px)}#sbar{width:100%;background:none;border:0;border-radius:0;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;padding:0;text-align:left}#sbar b{font-size:19px}
+#sbody{max-height:58vh;overflow-y:auto;padding-bottom:16px}#sbody li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:8px 0;border-top:1px solid #2a2f62}#sbody li button{background:none;border-color:#3a4080;color:#fff;padding:0;font-size:22px}.par{background:#1d2fd6;border-radius:12px;padding:16px;margin-top:12px}.par b{font-size:26px;line-height:1.1}#slip .d{color:#b9bfe6}
+</style>
+<aside id="slip" aria-label="Your slip"><div class="in"><button id="sbar" type="button" aria-expanded="false" aria-controls="sbody"></button><div id="sbody" hidden></div></div></aside>
+<script src="engine.js"></script><script src="app.js"></script></body></html>
