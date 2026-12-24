@@ -260,6 +260,19 @@ function ours(b) {
   const x = poisson(p.a), y = poisson(p.h); let w = 0, l = 0; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) { const d = s ? (i - j) * v + b.line : (i + j - b.line) * v; if (d > 0) w += x[i] * y[j]; else if (d < 0) l += x[i] * y[j] }
   return w / (w + l);
 }
+// Claude's pretend $100 bets (paper.mjs), added up by week, Monday to Sunday
+let ME = null, mmore = 10;
+const gain = x => `<b class="${x > 0 ? 'pos' : x < 0 ? 'neg' : ''}">${x < 0 ? '−' : x > 0 ? '+' : ''}$${Math.abs(x).toFixed(2)}</b>`, monday = k => { const d = new Date(k.slice(0, 10) + 'T12:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10) }, dayOf = s => new Date(s + 'T18:00Z').toLocaleDateString([], {month: 'short', day: 'numeric'});
+const wins3 = B => { const n = r => B.filter(b => b.r === r).length; return `${n('W')}-${n('L')}${n('P') ? '-' + n('P') : ''}` };
+function mine() {
+  const has = !!ME?.bets?.length; $('mine').hidden = !has; document.querySelector('nav a[href="#mine"]').hidden = !has; if (!has) return;
+  const B = ME.bets, G = B.filter(b => b.r), sum = L => L.reduce((s, b) => s + b.pl, 0), risk = L => L.filter(b => b.r !== 'P').length * 100, wk = monday(new Date().toLocaleDateString('en-CA', {timeZone: 'America/New_York'})), now = G.filter(b => monday(b.k) === wk);
+  out('mtop').innerHTML = `<div>${gain(sum(G))}<span>total profit</span></div><div>${gain(sum(now))}<span>this week</span></div><div><b>${wins3(G)}</b><span>won and lost</span></div><div><b>${risk(G) ? (sum(G) / risk(G) * 100).toFixed(1).replace('-', '−') + '%' : '–'}</b><span>return on money bet</span></div>`;
+  const W = [...new Set(B.map(b => monday(b.k)))].sort().reverse(); out('mweeks').innerHTML = '<thead><tr><th>Week of</th><th>Bets</th><th>Record</th><th>Profit</th></tr></thead><tbody>' + W.map(w => { const L = B.filter(b => monday(b.k) === w), D = L.filter(b => b.r), left = L.length - D.length; return `<tr><td>${dayOf(w)}</td><td>${L.length}</td><td>${D.length ? wins3(D) : ''}${left ? `${D.length ? ', ' : ''}${left} open` : ''}</td><td>${D.length ? gain(sum(D)) : '–'}</td></tr>` }).join('') + '</tbody>';
+  const row = (b, x) => `<div class="mb"><div><h3>${esc(b.p)}</h3><div class="sm dim">${esc(b.sp)}. ${esc(b.g)}, ${esc(b.r ? dayOf(b.k.slice(0, 10)) : when(b))}${b.s ? `. Final ${b.s[0]}-${b.s[1]}` : ''}</div></div><div>${x}<div class="sm dim">${sg(b.odds)} at ${esc(b.book)}</div></div>${b.r ? '' : `<p class="sm why">${esc(b.why)}</p>`}</div>`, late = b => Date.now() > new Date(b.k);
+  out('mopen').innerHTML = B.filter(b => !b.r).sort((a, b) => a.k < b.k ? -1 : 1).map(b => row(b, late(b) ? 'Waiting' : `wins $${((dec(b.odds) - 1) * 100).toFixed(0)}`)).join('') || '<p style="padding:14px 0">Nothing open. New bets are picked after the morning refresh, if any are good enough.</p>';
+  const Z = G.sort((a, b) => a.k < b.k ? 1 : -1); out('mdone').innerHTML = Z.length ? '<h3 class="grp">Results</h3>' + Z.slice(0, mmore).map(b => row(b, b.void ? 'Called off' : b.r === 'P' ? 'Tie, $0' : gain(b.pl))).join('') : ''; $('mbtn').hidden = Z.length <= mmore;
+}
 // Injuries, trades, weather and player projections, collected by players.mjs and props.mjs
 let INJ = {}, NEWS = null, PP = null, plmore = 12, seek = '';
 const nameKey = s => String(s).toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/ (jr|sr|ii|iii|iv)$/, '').trim();
@@ -528,13 +541,14 @@ document.addEventListener('click', e => {
   slip(); if (!b.isConnected) $('sbar').focus({preventScroll: true});
 });
 $('pbtn').onclick = () => { pmore += 12; projections(Games) };
+$('mbtn').onclick = () => { mmore += 20; mine() };
 $('plbtn').onclick = () => { plmore += 12; playerList(Games) };
 $('plfind').oninput = e => { seek = e.target.value; plmore = 12; playerList(Games) };
 $('kbtn').onclick = () => { kmore += 20; ten(Games) };
 $('sbar').onclick = () => { slipOpen = !slipOpen; if (D) slip() };
-Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }), ...['model', 'today', 'players'].map(f => fetch(f + '.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null))]).then(([d, md, td, pl]) => {
+Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }), ...['model', 'today', 'players', 'mine'].map(f => fetch(f + '.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null))]).then(([d, md, td, pl, me]) => {
   MD = md?.games && md.test ? md : null;
-  D = d; if (td?.up) news(td); PP = pl?.rows && pl.v ? pl : null; prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
+  D = d; if (td?.up) news(td); PP = pl?.rows && pl.v ? pl : null; ME = me; mine(); prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
   const up = live();
   $('cg').innerHTML = [...new Set(up.map(g => g.sp))].map(p => `<optgroup label="${esc(p)}">${up.filter(g => g.sp === p).sort((a, b) => a.k < b.k ? -1 : 1).map(g => `<option value="${D.games.indexOf(g)}">${esc(match(g))}, ${esc(when(g))}</option>`).join('')}</optgroup>`).join('');
   for (const k of ['ex', 'mo', 'stake']) { $(k).value = st[k]; $(k).oninput = e => { const v = parseFloat(e.target.value); if (v >= 0) { st[k] = v; save(); draw(); check() } } }

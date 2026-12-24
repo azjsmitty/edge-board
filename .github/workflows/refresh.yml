@@ -8,7 +8,7 @@ on:
     - cron: '47 14 * * *' # a second chance at the morning refresh; due.mjs stops it from running twice
   push:
     branches: [main]
-    paths: [extras.json, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
+    paths: [extras.json, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, paper.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -63,14 +63,16 @@ jobs:
         continue-on-error: true
       - run: node props.mjs # player projections
         continue-on-error: true
+      - run: node paper.mjs # Claude's $100 pretend bets
+        continue-on-error: true
       - name: Save the new odds
         run: |
-          for f in data lines model results stats today players; do [ -f $f.json ] && git add $f.json; done
+          for f in data lines model results stats today players mine; do [ -f $f.json ] && git add $f.json; done
           git diff --cached --quiet || git commit -m "Refresh odds"
           git pull -q --rebase && git push
       - name: Build the site # the version tag stops browsers from mixing old and new files
         run: |
-          mkdir site && cp index.html app.js engine.js data.json lines.json model.json site/ && cp players.json today.json site/ || true
+          mkdir site && cp index.html app.js engine.js data.json lines.json model.json site/ && cp players.json today.json mine.json site/ || true
           sed -i "s/src=\"engine.js\"/src=\"engine.js?v=${GITHUB_SHA::8}\"/; s/src=\"app.js\"/src=\"app.js?v=${GITHUB_SHA::8}\"/" site/index.html
           grep -c "app.js?v=" site/index.html
       - uses: actions/configure-pages@v6
