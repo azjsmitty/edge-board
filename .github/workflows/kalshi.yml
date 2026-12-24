@@ -65,6 +65,14 @@ jobs:
       name: timer
     timeout-minutes: 45
     steps:
+      - name: Start the watcher if it is not running # watch.yml restarts this chain if it stops, and this restarts watch.yml
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for s in in_progress queued waiting requested pending; do N=$(gh run list -w watch.yml -s $s --json databaseId -q length) || exit 0; if [ "$N" -gt 0 ]; then exit 0; fi; done
+          gh workflow run watch.yml --ref main && echo "The watcher had stopped, so it was started again"
       - name: Wait, then start the next run
         env:
           GH_TOKEN: ${{ github.token }}

@@ -41,4 +41,4 @@ The bell on the page signs a phone up. The phone's address is locked so only `pu
 `props/games.py` rates teams from past scores and, through `props/lines.py`, from past closing lines. `tests/history/projections.py` sets the weights and tests them on the latest seasons. Average miss before and after, against the closing line: NFL 9.75, 9.69 (line 9.53). NBA 11.20, 11.14 (11.00). College football 12.70, 12.52 (11.82). College basketball 10.40, 9.69 (9.32). Hockey and the Premier League about match the closing odds. None of them beats the line.
 
 ## The clock
-`kalshi.yml` runs start each other. `watch.yml` wakes up whenever one ends and restarts the chain if it stopped (tested by cancelling a run). Every push checks it too.
+`kalshi.yml` runs start each other. `watch.yml` is a second chain that checks the first every 5 minutes and restarts it if it stopped, and each `kalshi.yml` run restarts the watcher if that stopped. Every push checks too.

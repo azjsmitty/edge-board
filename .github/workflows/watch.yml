@@ -1,28 +1,34 @@
 name: Watch the clock
-# The site's clock is a chain: each "Kalshi prices" run starts the next one. If a run fails, times out or is cancelled, nothing would start the next.
-# This wakes up every time one ends, for any reason, and starts a new one if none is waiting or running.
+# The site's clock is a chain: each "Kalshi prices" run starts the next one. If a run fails, times out or is cancelled, nothing starts the next.
+# This is a second chain that looks at the first every 5 minutes and restarts it if it stopped. Each "Kalshi prices" run restarts this one the
+# same way, so both have to stop at once for the site to go stale. (Waking up when a run ends does not work: GitHub only sends that for runs a
+# person started, not for runs the clock started itself.)
 on:
-  workflow_run:
-    workflows: [Kalshi prices]
-    types: [completed]
+  push:
+    branches: [main]
+    paths: [.github/workflows/watch.yml]
   schedule:
-    - cron: '23,53 * * * *' # and twice an hour, if GitHub's own timer ever works here
+    - cron: '23,53 * * * *' # if GitHub's own timer ever works here
   workflow_dispatch:
 permissions:
-  actions: write # only to start "Kalshi prices"
+  actions: write # only to start "Kalshi prices" and the next watcher
 concurrency:
   group: watch
+  cancel-in-progress: true
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 330
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Start the clock again if it stopped
+      - name: Look every 5 minutes for 5 hours, then hand over to a new watcher
         run: |
-          sleep 30 # the next run needs a moment to appear
           alive() { for s in in_progress queued waiting requested pending; do N=$(gh run list -w kalshi.yml -s $s --json databaseId -q length) || return 0; [ "$N" -gt 0 ] && return 0; done; return 1; }
-          if alive; then echo "The clock is running"; exit 0; fi
-          for i in 1 2 3 4 5; do gh workflow run kalshi.yml --ref main && echo "The clock had stopped, so it was started again" && exit 0; sleep 15; done; exit 1
+          for i in $(seq 60); do
+            # two looks, because one run ends a few seconds before the next one shows up
+            if ! alive && sleep 45 && ! alive; then gh workflow run kalshi.yml --ref main && echo "$(date -u +%H:%M) The clock had stopped, so it was started again" || echo "$(date -u +%H:%M) Could not start it, trying again in 5 minutes"; fi
+            sleep 300
+          done
+          for i in 1 2 3 4 5; do gh workflow run watch.yml --ref main && exit 0; sleep 20; done; exit 1
