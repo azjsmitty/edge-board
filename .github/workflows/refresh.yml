@@ -4,7 +4,7 @@ on:
     - cron: '47 14 * * *' # a backup for the morning refresh. The clock is kalshi.yml, and due.mjs stops a second run
   push:
     branches: [main]
-    paths: [extras.json, claude-picks.json, wake.txt, index.html, js/**, teams.js, engine.js, '*.mjs', props/**, tests/**, '!kalshi.mjs', '!due.mjs', .github/workflows/refresh.yml] # goes live without spending odds credits
+    paths: [extras.json, claude-picks.json, wake.txt, index.html, js/**, teams.js, engine.js, '*.mjs', props/**, tests/**, '!kalshi.mjs', '!more.mjs', '!cities.mjs', '!due.mjs', .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -85,6 +85,9 @@ jobs:
       - id: epl
         run: node epl.mjs # Premier League shots and past seasons
         continue-on-error: true
+      - id: futures
+        run: node futures.mjs # DraftKings futures, from ESPN
+        continue-on-error: true
       - id: model
         run: node model.mjs # team ratings
         continue-on-error: true
@@ -109,7 +112,7 @@ jobs:
           STEPS: ${{ toJSON(steps) }}
       - name: Save the new numbers
         run: |
-          for f in data lines model results stats today players mine epl board board-log health props/props-model props/training props/games-model; do [ -f $f.json ] && git add $f.json; done
+          for f in data lines model results stats today players mine epl futures board board-log health props/props-model props/training props/games-model; do [ -f $f.json ] && git add $f.json; done
           git diff --cached --quiet || git commit -m "Refresh odds"
           git pull -q --rebase && git push
       - name: Pick the page version # the newest one that passed the tests

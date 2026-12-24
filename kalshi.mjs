@@ -1,6 +1,7 @@
 // Reads Kalshi's public prices (no account or key needed) for the games on the board and writes kalshi.json.
 // Runs every 10 minutes from .github/workflows/kalshi.yml, which stores the file on the "live" branch.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { CITY } from './cities.mjs';
 const API = process.env.KALSHI_BASE || 'https://external-api.kalshi.com/trade-api/v2',
   NOW = Date.now();
 const SERIES = {
@@ -12,109 +13,6 @@ const SERIES = {
   'Premier League': 'KXEPL',
   MLB: 'KXMLB',
   WNBA: 'KXWNBA',
-};
-// Kalshi names pro teams by city
-const CITY = {
-  NBA: {
-    Hawks: 'Atlanta',
-    Celtics: 'Boston',
-    Nets: 'Brooklyn',
-    Hornets: 'Charlotte',
-    Bulls: 'Chicago',
-    Cavaliers: 'Cleveland',
-    Mavericks: 'Dallas',
-    Nuggets: 'Denver',
-    Pistons: 'Detroit',
-    Warriors: 'Golden State',
-    Rockets: 'Houston',
-    Pacers: 'Indiana',
-    Clippers: 'Los Angeles C',
-    Lakers: 'Los Angeles L',
-    Grizzlies: 'Memphis',
-    Heat: 'Miami',
-    Bucks: 'Milwaukee',
-    Timberwolves: 'Minnesota',
-    Pelicans: 'New Orleans',
-    Knicks: 'New York',
-    Thunder: 'Oklahoma City',
-    Magic: 'Orlando',
-    '76ers': 'Philadelphia',
-    Suns: 'Phoenix',
-    'Trail Blazers': 'Portland',
-    Kings: 'Sacramento',
-    Spurs: 'San Antonio',
-    Raptors: 'Toronto',
-    Jazz: 'Utah',
-    Wizards: 'Washington',
-  },
-  NFL: {
-    Cardinals: 'Arizona',
-    Falcons: 'Atlanta',
-    Ravens: 'Baltimore',
-    Bills: 'Buffalo',
-    Panthers: 'Carolina',
-    Bears: 'Chicago',
-    Bengals: 'Cincinnati',
-    Browns: 'Cleveland',
-    Cowboys: 'Dallas',
-    Broncos: 'Denver',
-    Lions: 'Detroit',
-    Packers: 'Green Bay',
-    Texans: 'Houston',
-    Colts: 'Indianapolis',
-    Jaguars: 'Jacksonville',
-    Chiefs: 'Kansas City',
-    Raiders: 'Las Vegas',
-    Chargers: 'Los Angeles C',
-    Rams: 'Los Angeles R',
-    Dolphins: 'Miami',
-    Vikings: 'Minnesota',
-    Patriots: 'New England',
-    Saints: 'New Orleans',
-    Giants: 'New York G',
-    Jets: 'New York J',
-    Eagles: 'Philadelphia',
-    Steelers: 'Pittsburgh',
-    '49ers': 'San Francisco',
-    Seahawks: 'Seattle',
-    Buccaneers: 'Tampa Bay',
-    Titans: 'Tennessee',
-    Commanders: 'Washington',
-  },
-  NHL: {
-    Ducks: 'Anaheim',
-    Bruins: 'Boston',
-    Sabres: 'Buffalo',
-    Flames: 'Calgary',
-    Hurricanes: 'Carolina',
-    Blackhawks: 'Chicago',
-    Avalanche: 'Colorado',
-    'Blue Jackets': 'Columbus',
-    Stars: 'Dallas',
-    'Red Wings': 'Detroit',
-    Oilers: 'Edmonton',
-    Panthers: 'Florida',
-    Kings: 'Los Angeles',
-    Wild: 'Minnesota',
-    Canadiens: 'Montreal',
-    Predators: 'Nashville',
-    Devils: 'New Jersey',
-    Islanders: 'New York I',
-    Rangers: 'New York R',
-    Senators: 'Ottawa',
-    Flyers: 'Philadelphia',
-    Penguins: 'Pittsburgh',
-    Sharks: 'San Jose',
-    Kraken: 'Seattle',
-    Blues: 'St. Louis',
-    Lightning: 'Tampa Bay',
-    'Maple Leafs': 'Toronto',
-    Mammoth: 'Utah',
-    Canucks: 'Vancouver',
-    'Golden Knights': 'Vegas',
-    Capitals: 'Washington',
-    Jets: 'Winnipeg',
-  },
 };
 const nm = s =>
   String(s)
@@ -318,9 +216,8 @@ for (const sp of Object.keys(PROPS))
       } catch (x) {
         console.error(sp + s, x.message);
       }
+for (const [c, e] of codeOf) e.c = c; // Kalshi's code and team names, for more.mjs
 for (const e of out.games) {
-  delete e.A;
-  delete e.H;
   e.spread.sort((a, b) => a[0] - b[0]);
   e.total.sort((a, b) => a[0] - b[0]);
 }

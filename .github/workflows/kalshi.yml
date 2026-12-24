@@ -7,7 +7,7 @@ on:
     - cron: '17 * * * *' # restarts the chain if it ever breaks
   push:
     branches: [main]
-    paths: [kalshi.mjs, due.mjs, .github/workflows/kalshi.yml]
+    paths: [kalshi.mjs, more.mjs, cities.mjs, due.mjs, .github/workflows/kalshi.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,7 +18,7 @@ concurrency: # a new run replaces the old one, so there is never more than one c
 jobs:
   prices:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 9
     outputs:
       began: ${{ steps.began.outputs.t }}
     steps:
@@ -35,10 +35,15 @@ jobs:
           M=$(node due.mjs); echo "$M"
           if [ "$M" != "mode=skip" ]; then gh workflow run refresh.yml --ref main; fi
       - run: node kalshi.mjs
+      - name: Halves, quarters, more sports and futures # if this part fails, the last good file stays
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 origin live && git show FETCH_HEAD:more.json > more.json 2>/dev/null || rm -f more.json
+          SHOW=1 node more.mjs
       - name: Store on the live branch # one commit, replaced each time, so the project's history stays small
         run: |
-          mkdir /tmp/live && cp kalshi.json /tmp/live/ && cd /tmp/live
-          git init -q -b live && git add kalshi.json
+          mkdir /tmp/live && cp kalshi.json /tmp/live/ && { [ ! -s more.json ] || cp more.json /tmp/live/; } && cd /tmp/live
+          git init -q -b live && git add .
           git -c user.name="Edge board refresh" -c user.email="actions@users.noreply.github.com" commit -qm "Kalshi prices"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live
   next:
