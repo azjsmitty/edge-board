@@ -67,6 +67,7 @@ for (const sp of Object.keys(PROPS)) if (out.games.some(e => e.sp === sp)) for (
   }
   console.log(`${sp} ${s}: ${M.length} markets, ${n} used`);
 } catch (x) { console.error(sp + s, x.message) }
+try { const S = (await (await fetch(API + '/series?category=Sports', {signal: AbortSignal.timeout(30000)})).json()).series || []; out.series = S.filter(s => /^KX(NFL|NBA|NHL|NCAAF|NCAAMB)/.test(s.ticker)).map(s => s.ticker + '|' + s.title); console.log(S.length, 'series') } catch (x) { console.error('series', x.message) }
 for (const e of out.games) { delete e.A; delete e.H; e.spread.sort((a, b) => a[0] - b[0]); e.total.sort((a, b) => a[0] - b[0]) }
 if (!out.games.length) { console.error('No Kalshi prices matched, so the old file stays.'); process.exit(1) }
 writeFileSync('kalshi.json', JSON.stringify(out));
