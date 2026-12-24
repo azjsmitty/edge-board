@@ -16,6 +16,10 @@ jobs:
       - run: node research/soccer-books.mjs
       - run: node research/kalshi-history.mjs
         continue-on-error: true
+      - run: node research/soccer-test.cjs
+        continue-on-error: true
+      - run: pip install -q pandas numpy scikit-learn && python3 research/blend.py
+        continue-on-error: true
       - uses: actions/upload-artifact@v5
         with:
           name: research
