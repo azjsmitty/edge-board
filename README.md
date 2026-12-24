@@ -21,4 +21,5 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 - Expert picks, public betting and hot hands come from `extras.json`. When a new one is saved, the site adds it without using odds credits. Without it, everything else keeps working.
 - If a refresh fails, the site keeps its last odds and GitHub emails you.
 - Prices are snapshots and no bet is safe. The scoring has not been tested on past seasons.
+- `model.mjs` rates every team from this season's scores (ESPN, no key) and projects each game. It tests itself on past games and logs its real record.
 - Kalshi prices come from its public market data through `kalshi.mjs` about every 10 minutes (no account, key or credits) and sit on the `live` branch.
