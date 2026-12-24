@@ -8,7 +8,7 @@ on:
     - cron: '47 14 * * *' # a second chance at the morning refresh; due.mjs stops it from running twice
   push:
     branches: [main]
-    paths: [extras.json, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, paper.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
+    paths: [extras.json, claude-picks.json, wake.txt, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, paper.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -63,7 +63,7 @@ jobs:
         continue-on-error: true
       - run: node props.mjs # player projections
         continue-on-error: true
-      - run: node paper.mjs # Claude's $100 pretend bets
+      - run: node paper.mjs # locks and settles Claude's $100 pretend bets
         continue-on-error: true
       - name: Save the new odds
         run: |
