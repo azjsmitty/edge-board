@@ -17,8 +17,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function markets(series) {
   const out = []; let cursor = '';
   for (let i = 0; i < 8; i++) {
-    const r = await fetch(`${API}/markets?series_ticker=${series}&status=open&limit=1000${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`, {signal: AbortSignal.timeout(20000)});
-    if (!r.ok) throw Error(`${series} answered ${r.status}`); const j = await r.json(); out.push(...(j.markets || [])); cursor = j.cursor; if (!cursor || !j.markets?.length) break; await wait(150);
+    const u = `${API}/markets?series_ticker=${series}&status=open&limit=1000${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`;
+    let r; for (let n = 0; n < 5; n++) { await wait(n ? 1500 * n : 350); r = await fetch(u, {signal: AbortSignal.timeout(20000)}); if (r.status !== 429) break } // slow down when Kalshi says so
+    if (!r.ok) throw Error(`${series} answered ${r.status}`); const j = await r.json(); out.push(...(j.markets || [])); cursor = j.cursor; if (!cursor || !j.markets?.length) break;
   }
   return out;
 }
