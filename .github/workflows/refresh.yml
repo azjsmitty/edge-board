@@ -4,7 +4,7 @@ on:
     - cron: '47 14 * * *' # 7:47 AM Denver in winter, 8:47 AM in summer, after the expert picks arrive
   push:
     branches: [main]
-    paths: [extras.json, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
+    paths: [extras.json, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -31,16 +31,18 @@ jobs:
         continue-on-error: true
       - run: node model.mjs # our own projections; the site still goes out if this fails
         continue-on-error: true
+      - run: node props.mjs # player projections
+        continue-on-error: true
       - name: Save the new odds
         run: |
           git config user.name "Edge board refresh"
           git config user.email "actions@users.noreply.github.com"
-          for f in data lines model results stats today; do [ -f $f.json ] && git add $f.json; done
+          for f in data lines model results stats today players; do [ -f $f.json ] && git add $f.json; done
           git diff --cached --quiet || git commit -m "Refresh odds"
           git push
       - name: Build the site # the version tag stops browsers from mixing old and new files
         run: |
-          mkdir site && cp index.html app.js engine.js data.json lines.json model.json site/
+          mkdir site && cp index.html app.js engine.js data.json lines.json model.json site/ && cp players.json today.json site/ || true
           sed -i "s/src=\"engine.js\"/src=\"engine.js?v=${GITHUB_SHA::8}\"/; s/src=\"app.js\"/src=\"app.js?v=${GITHUB_SHA::8}\"/" site/index.html
           grep -c "app.js?v=" site/index.html
       - uses: actions/configure-pages@v6
