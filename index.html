@@ -98,6 +98,8 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .lad{max-width:520px}.lad th,.lad td{text-align:right;padding:8px;border-top:1px solid var(--line)}.lad th{font-size:14px;color:var(--dim);font-weight:600;border:0}.lad td:first-child,.lad th:first-child{text-align:left}
 #pstats{margin-top:12px;margin-bottom:6px}#pstats button{min-height:40px;padding:0 14px;font-size:15px}
 
+#warn{background:#fff4d6;border:1px solid #c98a00;border-radius:6px;padding:10px 14px;margin:4px 0 14px;font-size:15px}#feeds li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}#feeds li span:last-child{text-align:right;color:var(--dim)}#feeds .bad{color:var(--red)!important;font-weight:600}
+.wk td small{display:block;color:var(--dim)}
 /* Buttons on a bet, the pop-up form, today's sheet and price dots */
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}.acts button,.btn{min-height:42px;padding:0 14px;font-size:15px}.btn{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:6px;font-weight:600;color:var(--ink);text-decoration:none;background:#fff}.acts .main{background:var(--green);border-color:var(--green);color:#fff}.acts .did{background:var(--good);border-color:var(--green)}.acts .quiet{border:0;background:none;padding:0;color:var(--dim);font-weight:500;text-decoration:underline;text-underline-offset:3px}.pp .acts{grid-column:1/-1;margin-top:8px}.ppx .acts{margin-top:4px}
 dialog{border:0;border-radius:8px;padding:20px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow-y:auto;color:var(--ink)}dialog::backdrop{background:#10201aa6}dialog h2{font-size:28px}dialog img{display:block;width:100%;max-height:56vh;object-fit:contain;border:1px solid var(--line)}textarea{width:100%;font:14px/1.4 Barlow,Arial,sans-serif;font-size:16px;border:1px solid #7b8a83;border-radius:6px;padding:10px;color:inherit}
@@ -162,17 +164,18 @@ body[data-v=games] #shell{grid-template-columns:196px minmax(0,1fr) 420px}body[d
 <div id="subs" class="row" role="navigation" aria-label="In this tab"></div>
 <aside id="rail" aria-label="Sports"><h2>Sports</h2><div class="row" id="sports"></div></aside>
 <main>
+<div id="warn" role="status" hidden></div>
 <div class="row" id="days" aria-label="Day"></div>
 
 <section id="games"><div id="scores"></div><div id="sheet" hidden></div><div class="gtools"><p class="sm dim" id="live"></p><input id="find" type="search" placeholder="Find a team" aria-label="Find a team"></div><div id="board"><p style="padding:20px 0">Loading odds.</p></div><button type="button" id="gbtn" class="wide" hidden>Show more games</button></section>
 
-<section id="ten"><div class="row" id="who" aria-label="Sportsbook" style="margin-bottom:14px"></div><div class="hd"><h2 id="tenhead">Top 10 bets of the day</h2><button type="button" id="tenshare" data-share="ten" hidden>Share</button></div><details id="tenhow"><summary>How these are ranked</summary><p class="dim" id="tenlead" style="max-width:70ch;margin-bottom:10px"></p><p class="key sm" id="key"></p></details><ol id="tenlist"></ol>
+<section id="ten"><div class="row" id="who" aria-label="Sportsbook" style="margin-bottom:14px"></div><div class="hd"><h2 id="tenhead">Top 10 bets of the day</h2><button type="button" id="tenshare" data-share="ten" hidden>Share</button></div><details id="tenhow"><summary>How these are ranked</summary><p class="dim" id="tenlead" style="max-width:70ch;margin-bottom:10px"></p></details><ol id="tenlist"></ol>
 <div id="fanprops" hidden><h3 class="grp">Player props to look for in FanDuel</h3><p class="sm dim" style="max-width:70ch;margin-bottom:10px">FanDuel’s prop prices aren’t free to load. These look good on Kalshi, so open them in FanDuel and take one only at the price shown or better.</p><div id="fplist"></div></div><p class="sm" id="tencut" style="margin-top:14px"></p><p class="sm" id="tenmiss" style="margin-top:10px"></p><div id="kmore" hidden><h3 class="grp">More on Kalshi</h3><p class="sm dim" id="kcount" style="margin-bottom:12px"></p><div id="klist"></div><button type="button" id="kbtn" class="wide" hidden></button></div></section>
 
 <section id="top"><p class="dim" id="lk">Lock of the day</p><p id="pick">Loading odds…</p><div id="lockbody"></div><div id="balls" role="img" aria-label=""></div><p class="sm dim" id="ballcap" style="margin-top:10px"></p></section>
 
 <section id="picks"><h2>All bets, ranked your way</h2><p class="lead dim" id="tabnote"></p><div class="row" id="tabs"></div><div class="row" id="types" style="margin-bottom:14px"></div><div id="list"></div>
-<div class="tune"><span hidden><b id="exv"></b><input type="range" id="ex"><b id="mov"></b><input type="range" id="mo"></span><label class="sm" style="font-weight:600">Your usual bet, in dollars<input id="stake" type="number" min="1" inputmode="decimal"></label></div></section>
+<div class="tune"><label class="sm" style="font-weight:600">Your usual bet, in dollars<input id="stake" type="number" min="1" inputmode="decimal"></label></div></section>
 
 <section id="proj" hidden><h2>Our projections</h2><p class="dim">Our own score for each game, next to what the sportsbooks think. A big gap usually means we are missing something, not that you found a free bet.</p><details style="margin-bottom:6px"><summary>How these are made</summary><p class="dim" style="max-width:70ch;margin-bottom:12px">Ratings carry over between seasons and move with every result. They adjust for NBA players who are out or traded, the expected NFL quarterback and NHL goalie, rest, and wind at NFL games. Soccer uses shots as well as goals. Other injuries are listed but not counted, because counting them did not make past projections better. These never change the scores or the lock.</p></details><div id="plist2"></div><button type="button" id="pbtn" class="wide" hidden>Show more</button><p class="sm" id="plog" style="margin-top:20px;font-weight:600"></p><p class="sm dim" id="ptest" style="margin-top:6px;max-width:90ch"></p></section>
 
@@ -186,19 +189,21 @@ body[data-v=games] #shell{grid-template-columns:196px minmax(0,1fr) 420px}body[d
 <p id="ans" aria-live="polite"></p><p id="ans2" class="dim"></p></section>
 
 <section id="players" hidden><h2>Player props</h2><p class="lead dim">Overs, unders and touchdowns, each with the price it needs to be a good bet.</p><input id="plfind" type="search" placeholder="Find a player" aria-label="Find a player" style="max-width:340px"><div class="row" id="pstats"></div><p class="sm" id="plhow" style="margin:10px 0 12px;max-width:80ch"></p><div id="pllist"></div><button type="button" id="plbtn" class="wide" hidden>Show more</button><p class="sm" id="pllog" style="margin-top:20px;font-weight:600"></p><p class="sm dim" style="margin-top:6px;max-width:90ch">Built from every player’s past seasons, his matchup, his minutes or workload, and who is out.</p><p class="sm dim" id="pltest" style="margin-top:6px;max-width:90ch"></p></section>
-<section id="props" hidden><h2>Sportsbook props</h2><p class="lead dim">Player bets with a sportsbook price, best value first. Books disagree more on props, so the gaps are bigger, but they also close fast and limits are lower.</p><div class="row" id="pkinds"></div><div id="plist" style="margin-top:14px"></div><p class="sm dim" id="pstamp" style="margin-top:14px"></p></section>
-
 <section id="my"><h2>My bets</h2><div id="myempty"><p class="lead dim">Tap “I took it” on any bet, and it shows up here at the price you got. It settles itself after the game and adds up your profit by week.</p><a class="btn" href="#ten">Go to the top 10</a></div><div id="myhas" hidden><div class="mtop" id="mytop"></div><table class="wk" id="myweeks"></table><p class="sm" id="mygood" style="max-width:80ch"></p><h3 class="grp">Open bets</h3><div id="myopen"></div><div id="mydone"></div><button type="button" id="mybtn" class="wide" hidden>Show more results</button></div>
 <p class="sm dim" style="margin-top:22px;max-width:70ch">Your bets are saved in this browser only, so nobody else can see them. Clearing your browser can erase them, and so can not visiting for a week or more on an iPhone. Copy a backup now and then.</p><div class="acts"><button type="button" id="mycopy">Copy a backup</button><button type="button" id="myback">Restore</button></div></section>
 <section id="mine" hidden><h2>Claude’s $100 bets</h2><p class="lead dim">Pretend bets that Claude picks by its own judgment, $100 on each. Some days that is five bets and some days none. Each is locked at a real price before the game and settled from the final score. Nothing is removed, win or lose. No real money is involved.</p><div class="mtop" id="mtop"></div><table class="wk" id="mweeks"></table><p class="sm" id="mconf"></p><p class="sm dim" id="mclose" style="max-width:80ch"></p><p class="sm" id="mtoday" style="margin-top:14px;max-width:80ch"></p><h3 class="grp">Open bets</h3><div id="mopen"></div><div id="mdone"></div><button type="button" id="mbtn" class="wide" hidden>Show more results</button><div id="mnotes"></div><p class="sm dim" style="margin-top:14px;max-width:80ch">A few weeks of results is mostly luck. It takes hundreds of bets to tell skill from a good run, so please don’t copy these with money you can’t lose.</p></section>
+
+<section id="scorecard" hidden><h2>How our picks do</h2><p class="lead dim">Every morning, before the games, the top 10 and every price at break-even or better is written down. Each one is settled at a pretend $100. Nothing is removed.</p><div id="bdsum"></div><h3 class="grp">Top 10, week by week</h3><table class="wk" id="bdweeks"></table><div id="bddays"></div></section>
 
 <section id="record"><h2>Lock record</h2><p class="tally" id="tally"></p><ul id="hist"></ul><p class="sm dim" style="margin-top:10px">Every logged lock stays here, win or lose.</p></section>
 
 <section id="how"><h2>How bets are priced</h2>
 <p>Each sportsbook's odds are stripped of its built-in margin, then turned into a predicted score margin or total. Football games often end on 3 or 7, so those numbers get extra weight. Soccer prices include the draw.</p>
 <p>A bet is judged against the middle price of the other books, never its own, so one out-of-date book can't skew it. A line far from all the others is flagged and never ranked. Value is what the bet would earn per $100 over many repeats if that win chance is right.</p>
-<p>The Top 10 score is a judgment call: value counts most, then expert and public backing when picks are available, then win chance. Player props get half credit for value. None of this has been tested on past seasons.</p>
-<p class="dim" id="src"></p></section>
+<h3 class="grp">Does it work?</h3><p>We replayed this exact method on 9,296 college football games from 2006 to 2019, with 4 to 22 sportsbooks each. The win chances held up: when it said 56%, about 56% won. Bets worth 3% or more earned about 5%, give or take 3. Bets worth less than 2% only broke even. That is why a price has to be worth 3% to be called good here.</p>
+<p>That test used prices from near kickoff, some of them out of date, and older sportsbooks than the ones here. Real results will be lower than a perfect test, and they are graded under Our picks. Other sports have not been tested this way.</p>
+<p>Expert picks and public betting are shown for you to weigh. They do not change a win chance or the order of the top 10, because there is no past record to test them on.</p>
+<h3 class="grp">Is everything up to date?</h3><ul id="feeds"></ul><p class="dim" id="src"></p></section>
 </main>
 <aside id="side" aria-label="Selected game"><div id="sidebody"></div></aside>
 </div>
@@ -206,4 +211,16 @@ body[data-v=games] #shell{grid-template-columns:196px minmax(0,1fr) 420px}body[d
 <div id="toast" role="status" hidden><div id="toastb"></div><button type="button" id="toastx" aria-label="Close">×</button></div>
 <dialog id="dlg" aria-label="Details"><div id="dbody"></div></dialog>
 <aside id="slip" aria-label="Your slip" hidden><div class="in"><button id="sbar" type="button" aria-expanded="false" aria-controls="sbody"></button><div id="sbody" hidden></div></div></aside>
-<script src="engine.js"></script><script src="teams.js"></script><script src="app.js"></script></body></html>
+<script src="engine.js"></script>
+<script src="teams.js"></script>
+<script src="js/board.js"></script>
+<script src="js/core.js"></script>
+<script src="js/live.js"></script>
+<script src="js/picks.js"></script>
+<script src="js/games.js"></script>
+<script src="js/players.js"></script>
+<script src="js/record.js"></script>
+<script src="js/mybets.js"></script>
+<script src="js/share.js"></script>
+<script src="js/start.js"></script>
+</body></html>

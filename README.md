@@ -13,16 +13,20 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 
 ## Good to know
 
-- It refreshes around 7:47 AM Denver time in winter and 8:47 AM in summer. GitHub can start it late. Change the time in `.github/workflows/refresh.yml` (it is in UTC).
-- The free odds plan has 500 credits a month. The updater spreads them out, so on some days a sport keeps yesterday's odds. The site shows how old each sport's odds are.
-- While someone has the page open, these update every 2 minutes: live scores and DraftKings' current lines (ESPN's public scoreboard), live win chances (Polymarket's public price feed), the Live top 10, the price checker and how the locks are doing. If a line has moved since the morning odds, that bet is flagged and dropped from the top 10.
-- FanDuel and the other books come from The Odds API once every morning. The price to beat next to each bet updates every 2 minutes and uses no credits. Faster updates for those need a paid odds plan.
-- ESPN does not promise to keep its feed open. If a live feed stops, the rest of the site keeps working.
-- Expert picks, public betting and hot hands come from `extras.json`. When a new one is saved, the site adds it without using odds credits. Without it, everything else keeps working.
-- If a refresh fails, the site keeps its last odds and GitHub emails you.
-- Prices are snapshots and no bet is safe. The scoring has not been tested on past seasons.
-- `model.mjs` rates every team from this season's scores (ESPN, no key) and projects each game. It tests itself on past games and logs its real record.
-- Kalshi prices come from its public market data through `kalshi.mjs` about every 10 minutes (no account, key or credits) and sit on the `live` branch.
-- The page has four tabs: Games, Picks, Props and Record. Team colors and short names are in `teams.js`. Teams that are not listed there take theirs from ESPN.
-- My bets are saved in each visitor's own browser and never sent anywhere. The page settles them from ESPN's final scores and box scores.
-- `data.json` keeps each line from the last refresh under `was`, so the page can show what changed.
+- **The clock.** `kalshi.yml` runs every 10 minutes (30 overnight). Each run starts the next one, because GitHub's own timer did not fire at all at first. It also starts the bigger refresh (`refresh.yml`) about once an hour. To stop everything, disable both workflows under Actions.
+- **Odds credits.** The odds load once a day, from 7:45 AM Denver time in winter, or earlier when Claude's morning run asks for them by updating `wake.txt`. `due.mjs` makes sure it happens only once. If Claude's run never comes, the clock does it alone.
+- **What needs Claude.** Expert picks, public betting and hot hands (`extras.json`) and Claude's $100 bets (`claude-picks.json`) come from Claude's scheduled runs. Everything else keeps going without them.
+- **When something breaks.** A part that fails does not stop the site. `health.mjs` writes it down, the page shows a yellow note, and "How it works" lists how old everything is.
+- **New versions of the page** are tested in Chrome's and Safari's engines first (`tests/`). If a test fails, visitors keep the last good version.
+
+## What each file does
+
+- `index.html`, `js/`, `teams.js`, `engine.js`: the page. `js/board.js` holds the thinking, `engine.js` the pricing.
+- `update.mjs` odds, `players.mjs` box scores, injuries and weather, `model.mjs` and `props/` projections, `kalshi.mjs` Kalshi prices.
+- `grade.mjs` writes down the top 10 and every fair price each morning and settles them (`board-log.json`). `paper.mjs` does the same for Claude's bets. `settle.mjs` is the shared grading.
+- `props/retrain.py` refits the player models every week and keeps a new one only if it tests at least as well.
+- `tests/history/` holds the tests on past seasons. `research/` collects past prices for them.
+
+## How good is it?
+
+On 9,296 college football games (2006 to 2019), bets this method priced at 3% or more earned about 5%, give or take 3. Bets under 2% broke even. The win chances were accurate. The closing prices in that test are kinder than real life, and other sports are not tested yet. The projections alone have not beaten the sportsbooks.

@@ -1,4 +1,4 @@
-"""Fits the player models. Run by hand now and then: python train.py <folder of season files> <nfl games.csv>. Writes props-model.json.
+"""Fits the player models. Run every week by retrain.py, or by hand: python train.py <folder of season files> <nfl games.csv>. Writes props-model.json.
 The test numbers come from a separate fit that never saw the test seasons."""
 import sys, json, glob
 from common import *
@@ -7,7 +7,8 @@ R, GAMES = sys.argv[1], sys.argv[2]; fs = lambda p: sorted(glob.glob(f'{R}/{p}_2
 def fit(X, y):
     m, s = X.mean(), X.std().replace(0, 1); g = PoissonRegressor(alpha=1e-3, max_iter=1000, tol=1e-6).fit(((X - m) / s).to_numpy(), y)
     return dict(f=list(X.columns), m=[round(float(v), 6) for v in m], s=[round(float(v), 6) for v in s], w=[round(float(v), 6) for v in g.coef_], b=round(float(g.intercept_), 6))
-DATA = {'NFL': (lambda: nfl_build(nfl_load(fs('nflp'), GAMES)), 2025), 'NBA': (lambda: nba_build(nba_load(fs('nbap'))), 2026), 'NHL': (lambda: nhl_build(nhl_load(fs('nhlp'))), 2026)}
+last = lambda p: int(fs(p)[-1][-8:-4]) - 1  # test on last season and this one
+DATA = {'NFL': (lambda: nfl_build(nfl_load(fs('nflp'), GAMES)), last('nflp')), 'NBA': (lambda: nba_build(nba_load(fs('nbap'))), last('nbap')), 'NHL': (lambda: nhl_build(nhl_load(fs('nhlp'))), last('nhlp'))}
 BASE = {'NFL': 25, 'NBA': 35, 'NHL': 50}; out = {}
 ONLY = sys.argv[3:]; out = json.load(open('props-model.json')) if ONLY else out
 for sp, (load, cut) in DATA.items():
