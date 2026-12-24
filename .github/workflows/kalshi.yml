@@ -1,7 +1,7 @@
 name: Kalshi prices
 on:
   schedule:
-    - cron: '3-53/10 0-7,13-23 * * *' # every 10 minutes from early morning to midnight in Denver; GitHub may start it late
+    - cron: '*/10 * * * *' # every 10 minutes; GitHub may start it late
   push:
     branches: [main]
     paths: [kalshi.mjs, .github/workflows/kalshi.yml]

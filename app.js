@@ -130,18 +130,26 @@ const kalJudge = (g, m, s, line, c) => { const o = kodds(c), t = Date.now() - as
 async function kalshi() {
   for (const u of ['https://raw.githubusercontent.com/azjsmitty/edge-board/live/kalshi.json']) try { const j = await (await fetch(u, {cache: 'no-cache', signal: soon()})).json(); if (Array.isArray(j.games) && (!KAL || j.made >= KAL.made)) KAL = j } catch (e) {}
 }
-function kalBets(up) {
+function kalBets(up, extra) { // extra: every line near the main one, not only the main one
   if (!KAL || Date.now() - new Date(KAL.made) > 3 * 36e5) return []; const out = [];
   for (const e of KAL.games) {
     const g = up.find(g => g.sp === e.sp && g.k === e.k && g.an === e.a && g.hn === e.h); if (!g) continue;
     const add = (m, s, line, c) => { if (!(c > 0)) return; const r = kalJudge(g, m, s, line, c); if (r) out.push({...r, book: -1, kal: true, cents: c, n: 9}) };
     e.ml.forEach((c, s) => add('ml', s, 0, c));
     for (const m of ['spread', 'total']) { // the line closest to the one most sportsbooks have
-      const v = g[m].filter(Boolean).map(o => o[0]).sort((a, b) => a - b), mid = v[v.length >> 1], x = mid == null ? null : [...e[m]].sort((a, b) => Math.abs(a[0] - mid) - Math.abs(b[0] - mid))[0]; if (!x || Math.abs(x[0] - mid) > 1.5) continue;
-      add(m, 0, x[0], x[1]); add(m, 1, m === 'spread' ? -x[0] : x[0], x[2]);
+      const v = g[m].filter(Boolean).map(o => o[0]).sort((a, b) => a - b), mid = v[v.length >> 1], L = mid == null ? [] : [...e[m]].sort((a, b) => Math.abs(a[0] - mid) - Math.abs(b[0] - mid));
+      for (const x of extra ? L : L.slice(0, 1).filter(x => Math.abs(x[0] - mid) <= 1.5)) { add(m, 0, x[0], x[1]); add(m, 1, m === 'spread' ? -x[0] : x[0], x[2]) }
     }
   }
   return out;
+}
+// Everything else on Kalshi for the games shown, best value first
+let kmore = 20;
+function kalList(games, T) {
+  const box = $('kmore'), KL = st.who === 'kalshi' && KAL; box.hidden = !KL; if (!KL) return;
+  const key = b => bare(b) + '|' + b.line, used = new Set(T.map(r => key(r.b))), L = rankEV(kalBets(games, true).filter(b => !used.has(key(b)) && !lag(b)));
+  $('kcount').textContent = L.length ? `${L.length} more Kalshi bets for these games, best value first. Extra spreads and totals near the main line are included, so many are versions of the same bet. Values on extra lines are rougher, because most sportsbooks here do not price them.` : 'No other Kalshi bets for these games.';
+  out('klist').innerHTML = L.slice(0, kmore).map(rowHTML).join(''); $('kbtn').hidden = L.length <= kmore; $('kbtn').textContent = `Show ${Math.min(20, L.length - kmore)} more`;
 }
 const guessText = b => { const e = guess(b); if (!e) return ''; const s = D.books[b.book]; return e.same ? ` DraftKings has barely moved, so ${esc(s)} is probably still close to ${sg(b.odds)}.` : ` <b>${esc(s)} is probably near ${b.m === 'ml' ? '' : (b.m === 'spread' ? (e.line ? sg(e.line) : 'pick') : e.line) + ' at '}${sg(e.odds)} now</b> (estimate, from how DraftKings moved).` };
 // Type the price your app shows and get an answer on the spot
@@ -232,8 +240,8 @@ function note(b) {
 function rowHTML(b) {
   const p = popular(b), pop = st.tab === 'pop' && b.m !== 'prop';
   return `<div class="bet"><div><h3>${esc(label(D, b))}</h3><div class="sm dim">${esc(b.g.sp)}. ${esc(match(b.g))}, ${esc(when(b.g))}</div>${note(b)}</div>
-<div><div class="track ${pop ? 'm' : ''}"><i style="width:${pop ? p.score : b.q * 100}%"></i></div><div class="sm">${pop ? esc(p.text) + '. ' : ''}Wins ${pc(b.q)}. <b>${sg(b.odds)}</b> at ${esc(D.books[b.book])} pays ${pays(b.odds)}.${!pop && p.text ? ` <span class="dim">${esc(p.text)}.</span>` : ''}${b.n < 5 ? ` <span class="dim">Only ${b.n} books compared.</span>` : ''}${care(b) ? ` <b>${esc(care(b))}</b>` : ''}</div></div>
-<div class="ev">${evHTML(b.ev)}<div class="sm dim">per $100</div></div>${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button></div>`;
+<div><div class="track ${pop ? 'm' : ''}"><i style="width:${pop ? p.score : b.q * 100}%"></i></div><div class="sm">${pop ? esc(p.text) + '. ' : ''}Wins ${pc(b.q)}. ${b.kal ? `<b>${cents(b.cents)}</b> at Kalshi, like ${sg(Math.round(b.odds))} after the fee.` : `<b>${sg(b.odds)}</b> at ${esc(D.books[b.book])} pays ${pays(b.odds)}.`}${!pop && p.text ? ` <span class="dim">${esc(p.text)}.</span>` : ''}${b.n < 5 ? ` <span class="dim">Only ${b.n} books compared.</span>` : ''}${care(b) ? ` <b>${esc(care(b))}</b>` : ''}</div></div>
+<div class="ev">${evHTML(b.ev)}<div class="sm dim">per $100</div></div>${b.kal ? '<span></span>' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}</div>`;
 }
 function list() {
   const all = st.type === 'all', kinds = all ? Object.keys(TYPE) : [st.type];
@@ -281,7 +289,7 @@ function pickTen(L) {
   return out;
 }
 function ten(games) {
-  chips('who', [['all', 'All sportsbooks'], ['fan', 'FanDuel only'], ['kalshi', 'Kalshi only'], ['live', 'Live now']], st.who, v => { st.who = v }, () => ten(games));
+  chips('who', [['all', 'All sportsbooks'], ['fan', 'FanDuel only'], ['kalshi', 'Kalshi only'], ['live', 'Live now']], st.who, v => { st.who = v; kmore = 20 }, () => ten(games));
   const X = experts(), c = (n, t) => `<span style="--c:var(--${n})">${t}</span>`; out('key').innerHTML = X ? c('bar', 'Value, up to 45') + c('gold', 'Experts and public, up to 35') + c('wc', 'Win chance, up to 20') : c('bar', 'Value, up to 65') + c('wc', 'Win chance, up to 35');
   const mine = st.who === 'fan', LV = st.who === 'live', KL = st.who === 'kalshi', A = (LV ? liveBets : KL ? kal : mine ? fan : shown.concat(props)).filter(b => games.includes(b.g)), risky = b => offLine(b) || hurt(b) || lag(b) || !b.live && !b.kal && b.m !== 'prop' && moved(b.g, b.m) && !(mine && b.ev <= 0), L = A.filter(b => !risky(b)), T = pickTen(L), who = a => [...new Set(a)].join(', '), good = T.filter(r => r.b.ev > 0).length;
   $('tenhead').textContent = (KL ? 'Kalshi ' + (T.length === 10 ? 'top 10' : 'top bets') : LV ? 'Live ' + (T.length === 10 ? 'top 10' : 'top bets') : mine ? 'FanDuel ' + (T.length === 10 ? 'top 10' : 'top bets') : T.length === 10 ? 'Top 10 bets' : 'Top bets') + (st.day === 'all' ? ' on the board' : dname(st.day) === 'Today' ? ' of the day' : ' for ' + dname(st.day));
@@ -295,6 +303,7 @@ function ten(games) {
 <div class="sc"><b>${Math.round(r.all)}</b><span class="sm dim">score</span></div>${b.live || b.kal ? '<span></span>' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}
 <div class="more"><div class="mix" role="img" aria-label="Value ${Math.round(r.v)} of ${X ? 45 : 65},${X ? ` backing ${Math.round(r.k)} of 35,` : ''} win chance ${Math.round(r.w)} of ${X ? 20 : 35}"><i style="width:${r.v}%"></i>${X ? `<i class="bk" style="width:${r.k}%"></i>` : ''}<i class="wc" style="width:${r.w}%"></i></div><p class="sm">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${(mine || KL) && b.m !== 'prop' ? askBox(b) : ''}</div></li>`;
   }).join('') || `<li style="padding:20px 0">${KL ? (KAL ? 'No Kalshi prices for these games right now. Try another day or sport.' : checked ? 'Kalshi prices did not load. The page tries again every 2 minutes.' : 'Loading Kalshi prices.') : LV ? 'No live prices for these games yet. They cover NBA, NFL, NHL and college football games in the next day and a half.' : 'No games left for this day.'}</li>`;
+  kalList(games, T);
   const cut = rankEV(A.filter(b => risky(b) && b.ev > 0)).slice(0, 3);
   $('tenlead').textContent = (KL ? `Kalshi prices are in cents and pay $1 if you win. Its trading fee is already counted.${KAL ? ` Prices are from ${kalFrom()} and reload about every 10 to 15 minutes.` : ''} Games in the next day and a half are checked against live Polymarket chances, later ones against the sportsbooks. Type the price in your Kalshi app under any pick for a yes or no.` : LV ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.` : mine ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.' : 'Every spread, moneyline and total scored together out of 100, at whichever book pays best.') + ' At most two come from any one game.';
   const m = A.filter(b => !['ml', 'prop'].includes(b.m) && !T.some(r => r.b === b)).map(b => [b, popular(b)]).filter(x => x[1].n >= 4 && x[1].yes.length + 0 > x[1].no.length).sort((x, y) => y[1].yes.length - y[1].no.length - x[1].yes.length + x[1].no.length)[0];
@@ -448,6 +457,7 @@ document.addEventListener('click', e => {
   }
   slip(); if (!b.isConnected) $('sbar').focus({preventScroll: true});
 });
+$('kbtn').onclick = () => { kmore += 20; ten(Games) };
 $('sbar').onclick = () => { slipOpen = !slipOpen; if (D) slip() };
 fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }).then(d => {
   D = d; prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
