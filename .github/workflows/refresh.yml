@@ -5,7 +5,7 @@ on:
     - cron: '17 23 * * *' # 4:17 PM Denver in winter, 5:17 PM in summer, before the evening games
   push:
     branches: [main]
-    paths: [extras.json, index.html, app.js, engine.js, update.mjs] # goes live without spending odds credits
+    paths: [extras.json, index.html, app.js, engine.js, update.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -36,7 +36,11 @@ jobs:
           git add data.json lines.json
           git diff --cached --quiet || git commit -m "Refresh odds"
           git push
-      - run: mkdir site && cp index.html app.js engine.js data.json lines.json site/
+      - name: Build the site # the version tag stops browsers from mixing old and new files
+        run: |
+          mkdir site && cp index.html app.js engine.js data.json lines.json site/
+          sed -i "s/src=\"engine.js\"/src=\"engine.js?v=${GITHUB_SHA::8}\"/; s/src=\"app.js\"/src=\"app.js?v=${GITHUB_SHA::8}\"/" site/index.html
+          grep -c "app.js?v=" site/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
