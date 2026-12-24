@@ -221,7 +221,7 @@ const hurt = b => { if (b.m !== 'prop') return null; const h = (D.inj || []).fin
 const oldKal = b => b.kal && b.vs && b.ev > 0 && Date.now() - new Date(KAL.made) > 12e5;
 const lag = b => (b.live || b.kal) && b.ev > .03 || oldKal(b);
 function care(b) {
-  const h = hurt(b), t = [];
+  if (b.kp) return ''; const h = hurt(b), t = [];
   if (h) t.push(`${b.prop.n} is listed as ${h.s}.`);
   const mv = !b.live && !b.kal && b.m !== 'prop' && b.side < 2 && moved(b.g, b.m); if (mv) t.push(`DraftKings has moved from ${lineText(b.g, b.m, mv.was, b.side)} to ${lineText(b.g, b.m, mv.now, b.side)} since these odds loaded, so recheck this price.`);
   if (oldKal(b) && b.ev <= .03) t.push(`This Kalshi price is from ${kalFrom()}, too old to trust against live chances. It is only good at ${kmax(b)}¢ or lower in your app.`);
@@ -236,6 +236,7 @@ function care(b) {
 const from = g => { const s = D.stamps[g.st || g.sp]?.[1]; if (!s) return ''; const t = new Date(s); return (dkey({k: s}) === dkey({k: Date.now()}) ? '' : t.toLocaleDateString([], {weekday: 'short'}) + ' ') + t.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) };
 const need = b => { const t = beat2(b); return t ? t.now : b.even };
 function note(b) {
+  if (b.kp) return `<span class="note"><span>From ${kalFrom()}</span><b>Good at ${orBetter(b.q, true)} or better at any book</b></span>`;
   if (b.kal) return `<span class="note"><span>From ${kalFrom()}</span><b>Good at ${kmax(b)}¢ or lower</b></span>`;
   const t = beat2(b); const w = b.live ? '' : from(b.m === 'prop' ? {sp: 'Props'} : b.g);
   const n = !b.live && b.side < 2 && D.books[b.book] === 'DraftKings' && now.get(b.g)?.[b.m], cur = n && (b.m === 'ml' ? sg(n[b.side]) : (b.m === 'total' ? n[0] : sg(b.side ? -n[0] : n[0])) + ' at ' + sg(n[1 + b.side]));
@@ -323,8 +324,14 @@ function ladder(r, g) { // every nearby line with the price each side needs
 }
 function bestProps(G) { // Kalshi's player prices that look too low, both sides
   const out_ = []; for (const r of PP.rows) { const g = G.get(r[0]); if (!g || cautious(r, g)) continue; for (const k of kalFor(r, g)) { const own = mid01(rawChance(r, g.sp, k.line)), f = fairChance(r, g, k.line).q; if (Math.abs(own - k.m) > .1 || Math.abs(logit(own) - logit(mid01(k.m))) > .5) continue; // further apart than that and we are nearly always missing news
-    for (const side of r[3] === 'ftd' ? [0] : [0, 1]) { const c = side ? k.no : k.yes, q = side ? 1 - f : f, ev = q / kfee(c) - 1; if (c < .15 || c > .85 || ev < .01) continue; out_.push({r, g, side, line: k.line, c, q, own: side ? 1 - own : own, m: side ? 1 - k.m : k.m, ev}) } } }
+    for (const side of r[3] === 'ftd' ? [0] : [0, 1]) { const c = side ? k.no : k.yes, q = side ? 1 - f : f, ev = q / kfee(c) - 1; if (c < .15 || c > .85 || ev < .03) continue; out_.push({r, g, side, line: k.line, c, q, own: side ? 1 - own : own, m: side ? 1 - k.m : k.m, ev}) } } }
   const seen = {}; return out_.sort((a, b) => b.ev * b.q - a.ev * a.q).filter(x => (seen[x.r[1]] = (seen[x.r[1]] || 0) + 1) <= 1);
+}
+// The same props as bets the top 10 can rank. Half the value counts there, because these have no track record yet.
+const propPicks = games => PP?.rows ? bestProps(new Map(games.map(g => [g.id, g]))).map(x => ({m: 'prop', kp: x, g: x.g, prop: {n: PP.who[x.r[1]][0], k: x.r[3]}, side: x.side, line: x.line, cents: x.c, odds: kodds(x.c), q: x.q, win: x.q, lose: 1 - x.q, push: 0, ev: x.ev, book: -1, n: 9})) : [];
+const propCard = x => `<div class="pp"><div><h3>${esc(PP.who[x.r[1]][0])}</h3><p class="ppw">${esc(what(x.r[3], x.line, x.side))}</p><div class="sm dim">${esc(x.r[2] ? x.g.hn : x.g.an)} ${x.r[2] ? 'vs' : 'at'} ${esc(x.r[2] ? x.g.an : x.g.hn)}, ${esc(when(x.g))}</div></div><div class="need1"><b>${orBetter(x.q, true)}</b><span>or better</span></div><p class="sm ppx">${pc(x.own)} by our numbers, ${pc(x.m)} by Kalshi. Kalshi sells it at <b>${cents(x.c)}</b>, like ${sg(Math.round(kodds(x.c)))} after its fee.</p></div>`;
+function fanProps(games) { // FanDuel's own prop prices are not free, so show what price to look for there
+  const L = st.who === 'fan' ? propPicks(games).map(score).sort((x, y) => y.all - x.all).slice(0, 5) : [], b = $('fanprops'); b.hidden = !L.length; if (L.length) out('fplist').innerHTML = L.map(r => propCard(r.b.kp)).join('');
 }
 function playerList(games) {
   const box = $('players'), has = !!PP?.rows?.length; box.hidden = !has; document.querySelector('nav a[href="#players"]').hidden = !has; if (!has) return;
@@ -333,7 +340,7 @@ function playerList(games) {
   const f = nameKey(seek), hit = r => !f || nameKey(PP.who[r[1]][0]).includes(f), place = (r, g) => { const w = PP.who[r[1]]; return `${esc(r[2] ? g.hn : g.an)} ${r[2] ? 'vs' : 'at'} ${esc(r[2] ? g.an : g.hn)}, ${esc(when(g))}${w[2] ? `. <b class="hurt">${esc(w[2])}</b>` : ''}` };
   let H, total;
   if (st.ps === 'best' && !f) {
-    total = BP.length; H = BP.slice(0, plmore).map(x => `<div class="pp"><div><h3>${esc(PP.who[x.r[1]][0])}</h3><p class="ppw">${esc(what(x.r[3], x.line, x.side))}</p><div class="sm dim">${place(x.r, x.g)}</div></div><div class="need1"><b>${orBetter(x.q, true)}</b><span>or better</span></div><p class="sm ppx">${pc(x.own)} by our numbers, ${pc(x.m)} by Kalshi. Kalshi sells it at <b>${cents(x.c)}</b>, like ${sg(Math.round(kodds(x.c)))} after its fee.</p></div>`).join('');
+    total = BP.length; H = BP.slice(0, plmore).map(propCard).join('');
   } else {
     const S = st.ps === 'best' ? null : st.ps, L = R.filter(r => (!S || r[3] === S) && hit(r)).sort((a, b) => S ? b[4] - a[4] : a[1] - b[1] || have.indexOf(a[3]) - have.indexOf(b[3])); total = L.length;
     H = L.slice(0, plmore).map(r => { const g = G.get(r[0]), w = PP.who[r[1]], l = mainLine(r, g), F = fairChance(r, g, l), b = !!F.near, s = r[3], one = s === 'ftd', small = ['td', 'g', 'pt', 'as', 'tpm', 'stl', 'blk', 'ptd', 'sog'].includes(s), k = [r[0], r[1], s].join('|'), far = F.k && Math.abs(F.own - F.k.m) > .13;
@@ -416,32 +423,33 @@ function score(b) {
 function pickTen(L) {
   const R = L.filter(b => b.odds <= 400).map(score).sort((x, y) => y.all - x.all), out = [], per = new Map(), used = new Set(); let np = 0;
   for (const plus of [true, false]) for (const r of R) {
-    const g = r.b.g, key = r.b.m === 'prop' ? r.b.prop.n : (r.b.m === 'total' ? 'total ' : 'side ') + g.sp + g.k + match(g);
-    if (out.length >= 10 || r.b.ev > 0 !== plus || used.has(key) || (per.get(g) || 0) >= 2 || r.b.m === 'prop' && np >= 6) continue;
-    if (r.b.m === 'prop') np++;
-    used.add(key); per.set(g, (per.get(g) || 0) + 1); out.push(r);
+    const g = r.b.g, prop = r.b.m === 'prop', pk = g.sp + g.k + match(g) + prop, key = prop ? r.b.prop.n : (r.b.m === 'total' ? 'total ' : 'side ') + g.sp + g.k + match(g);
+    if (out.length >= 10 || r.b.ev > 0 !== plus || used.has(key) || (per.get(pk) || 0) >= 2 || prop && np >= 5) continue;
+    if (prop) np++;
+    used.add(key); per.set(pk, (per.get(pk) || 0) + 1); out.push(r);
   }
   return out;
 }
 function ten(games) {
   chips('who', [['all', 'All sportsbooks'], ['fan', 'FanDuel only'], ['kalshi', 'Kalshi only'], ['live', 'Live now']], st.who, v => { st.who = v; kmore = 20 }, () => ten(games));
   const X = experts(), c = (n, t) => `<span style="--c:var(--${n})">${t}</span>`; out('key').innerHTML = X ? c('bar', 'Value, up to 45') + c('gold', 'Experts and public, up to 35') + c('wc', 'Win chance, up to 20') : c('bar', 'Value, up to 65') + c('wc', 'Win chance, up to 35');
-  const mine = st.who === 'fan', LV = st.who === 'live', KL = st.who === 'kalshi', A = (LV ? liveBets : KL ? kal : mine ? fan : shown.concat(props)).filter(b => games.includes(b.g)), risky = b => offLine(b) || hurt(b) || lag(b) || !b.live && !b.kal && b.m !== 'prop' && moved(b.g, b.m) && !(mine && b.ev <= 0), L = A.filter(b => !risky(b)), T = pickTen(L), who = a => [...new Set(a)].join(', '), good = T.filter(r => r.b.ev > 0).length;
+  const mine = st.who === 'fan', LV = st.who === 'live', KL = st.who === 'kalshi', A = (LV ? liveBets : KL ? kal.concat(propPicks(games)) : mine ? fan : shown.concat(props, propPicks(games))).filter(b => games.includes(b.g)), risky = b => offLine(b) || hurt(b) || lag(b) || !b.live && !b.kal && b.m !== 'prop' && moved(b.g, b.m) && !(mine && b.ev <= 0), L = A.filter(b => !risky(b)), T = pickTen(L), who = a => [...new Set(a)].join(', '), good = T.filter(r => r.b.ev > 0).length;
   $('tenhead').textContent = (KL ? 'Kalshi ' + (T.length === 10 ? 'top 10' : 'top bets') : LV ? 'Live ' + (T.length === 10 ? 'top 10' : 'top bets') : mine ? 'FanDuel ' + (T.length === 10 ? 'top 10' : 'top bets') : T.length === 10 ? 'Top 10 bets' : 'Top bets') + (st.day === 'all' ? ' on the board' : dname(st.day) === 'Today' ? ' of the day' : ' for ' + dname(st.day));
   if (!document.activeElement?.dataset?.ask) out('tenlist').innerHTML = T.map((r, i) => {
     const b = r.b, p = r.p, x = [];
-    if (p.text) x.push((b.m === 'prop' && !p.yes.length ? 'Experts are on the other side' : 'Backed by ' + p.text) + (p.yes.length || p.no.length ? ` (${[p.yes.length ? 'for: ' + who(p.yes) : '', p.no.length ? 'against: ' + who(p.no) : ''].filter(Boolean).join('; ')})` : '') + '.' + (p.off ? ' Some picks were on a different line.' : ''));
+    if (b.kp) x.push(`Our numbers say ${pc(b.kp.own)} and Kalshi says ${pc(b.kp.m)}, so this uses the middle. Props count half their value, because ours have no track record yet.`);
+    else if (p.text) x.push((b.m === 'prop' && !p.yes.length ? 'Experts are on the other side' : 'Backed by ' + p.text) + (p.yes.length || p.no.length ? ` (${[p.yes.length ? 'for: ' + who(p.yes) : '', p.no.length ? 'against: ' + who(p.no) : ''].filter(Boolean).join('; ')})` : '') + '.' + (p.off ? ' Some picks were on a different line.' : ''));
     else if (X) x.push('No published expert picks found, so it gets half marks for backing.');
     if (oursText(b)) x.push(oursText(b));
     if (care(b)) x.push(care(b));
     if (mine) { const o = every.concat(props).find(q => bare(q) === bare(b)); if (o && o.book !== b.book && o.ev > b.ev + .005 && !offLine(o)) x.push(`${D.books[o.book]} has a better price: ${o.m === 'ml' ? '' : (o.m === 'spread' ? sg(o.line) : o.line) + ' at '}${sg(o.odds)}.`) }
-    return `${i === good ? `<li class="turn">${good ? 'The price is against you on the rest. They fill out the ten on ' + (X ? 'win chance and backing.' : 'win chance.') : 'No price is in your favor right now. These are ranked mostly on win chance.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.m === 'total' ? label(D, b) + ' points' : label(D, b))}</h3><p class="sm"><b>${b.kal ? cents(b.cents) + '</b> at Kalshi, like ' + sg(Math.round(b.odds)) + ' after the fee' : sg(b.odds) + '</b> at ' + esc(D.books[b.book])}. ${esc(match(b.g))}, ${esc(when(b.g))}</p>${note(b)}</div>
-<div class="sc"><b>${Math.round(r.all)}</b><span class="sm dim">score</span></div>${b.live || b.kal ? '<span></span>' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}
+    return `${i === good ? `<li class="turn">${good ? 'The price is against you on the rest. They fill out the ten on ' + (X ? 'win chance and backing.' : 'win chance.') : 'No price is in your favor right now. These are ranked mostly on win chance.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.kp ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}` : b.m === 'total' ? label(D, b) + ' points' : label(D, b))}</h3><p class="sm"><b>${b.kal || b.kp ? cents(b.cents) + '</b> at Kalshi, like ' + sg(Math.round(b.odds)) + ' after the fee' : sg(b.odds) + '</b> at ' + esc(D.books[b.book])}. ${esc(match(b.g))}, ${esc(when(b.g))}</p>${note(b)}</div>
+<div class="sc"><b>${Math.round(r.all)}</b><span class="sm dim">score</span></div>${b.live || b.kal || b.kp ? '<span></span>' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}
 <div class="more"><div class="mix" role="img" aria-label="Value ${Math.round(r.v)} of ${X ? 45 : 65},${X ? ` backing ${Math.round(r.k)} of 35,` : ''} win chance ${Math.round(r.w)} of ${X ? 20 : 35}"><i style="width:${r.v}%"></i>${X ? `<i class="bk" style="width:${r.k}%"></i>` : ''}<i class="wc" style="width:${r.w}%"></i></div><p class="sm">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${(mine || KL) && b.m !== 'prop' ? askBox(b) : ''}</div></li>`;
   }).join('') || `<li style="padding:20px 0">${KL ? (KAL ? 'No Kalshi prices for these games right now. Try another day or sport.' : checked ? 'Kalshi prices did not load. The page tries again every 2 minutes.' : 'Loading Kalshi prices.') : LV ? 'No live prices for these games yet. They cover NBA, NFL, NHL and college football games in the next day and a half.' : 'No games left for this day.'}</li>`;
-  kalList(games, T);
+  kalList(games, T); fanProps(games);
   const cut = rankEV(A.filter(b => risky(b) && b.ev > 0)).slice(0, 3);
-  $('tenlead').textContent = (KL ? `Kalshi prices are in cents and pay $1 if you win. Its trading fee is already counted.${KAL ? ` Prices are from ${kalFrom()} and reload about every 10 to 15 minutes.` : ''} Games in the next day and a half are checked against live Polymarket chances, later ones against the sportsbooks. Type the price in your Kalshi app under any pick for a yes or no.` : LV ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.` : mine ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.' : 'Every spread, moneyline and total scored together out of 100, at whichever book pays best.') + ' At most two come from any one game.';
+  $('tenlead').textContent = (KL ? `Kalshi prices are in cents and pay $1 if you win. Its trading fee is already counted.${KAL ? ` Prices are from ${kalFrom()} and reload about every 10 to 15 minutes.` : ''} Games in the next day and a half are checked against live Polymarket chances, later ones against the sportsbooks. Type the price in your Kalshi app under any pick for a yes or no.` : LV ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.` : mine ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.' : 'Every spread, moneyline, total and player prop scored together out of 100. Game bets use whichever sportsbook pays best. Player props use Kalshi, where our free prop prices come from.') + (LV || mine ? ' At most two come from any one game.' : ' Each game can have up to two game bets and two player props.');
   const m = A.filter(b => !['ml', 'prop'].includes(b.m) && !T.some(r => r.b === b)).map(b => [b, popular(b)]).filter(x => x[1].n >= 4 && x[1].yes.length + 0 > x[1].no.length).sort((x, y) => y[1].yes.length - y[1].no.length - x[1].yes.length + x[1].no.length)[0];
   $('tencut').innerHTML = cut.length ? '<b>Too risky to rank:</b> ' + cut.map(b => esc(`${full(b)}, ${b.kal ? cents(b.cents) + ' at Kalshi' : sg(b.odds) + ' at ' + D.books[b.book]}. ${care(b)}`)).join('<br>') : '';
   $('tenmiss').textContent = m && m[0].ev < 0 ? `Left out: ${full(m[0])}. ${m[1].text.split(',')[0]} like it, but the ${KL ? 'Kalshi' : LV ? 'DraftKings' : mine ? 'FanDuel' : 'best'} price loses about ${cash(-m[0].ev * 100)} per $100.` : '';
