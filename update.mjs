@@ -3,8 +3,9 @@
 import {createRequire} from 'node:module';
 import {readFileSync, writeFileSync} from 'node:fs';
 const E = createRequire(import.meta.url)('./engine.js');
-const KEY = process.env.ODDS_API_KEY, BASE = process.env.ODDS_API_BASE || 'https://api.the-odds-api.com/v4', NOW = Date.now(), DAY = 864e5;
+const RAW = (process.env.ODDS_API_KEY || '').trim(), KEY = RAW.match(/[0-9a-f]{32}/i)?.[0] || RAW, BASE = process.env.ODDS_API_BASE || 'https://api.the-odds-api.com/v4', NOW = Date.now(), DAY = 864e5;
 if (!KEY && process.env.MERGE_ONLY !== '1') { console.error('The secret ODDS_API_KEY is missing. Add it under Settings, Secrets and variables, Actions.'); process.exit(1) }
+if (KEY && !/^[0-9a-f]{32}$/i.test(KEY)) console.log('The saved key is not the usual 32 letters (a to f) and numbers, so it is probably not the odds key.');
 const SPORTS = {americanfootball_nfl: 'NFL', basketball_nba: 'NBA', americanfootball_ncaaf: 'College football', basketball_ncaab: 'College basketball', icehockey_nhl: 'NHL', baseball_mlb: 'MLB', soccer_epl: 'Premier League', soccer_usa_mls: 'MLS', basketball_wnba: 'WNBA', soccer_uefa_champs_league: 'Champions League'};
 const BOOKS = {draftkings: 'DraftKings', fanduel: 'FanDuel', betmgm: 'BetMGM', betrivers: 'BetRivers', espnbet: 'theScore Bet', hardrockbet: 'Hard Rock', ballybet: 'Bally Bet', betparx: 'betPARX'}, IDS = Object.keys(BOOKS);
 const COST = 3; // three markets, up to ten named books
