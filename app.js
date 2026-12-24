@@ -240,10 +240,34 @@ function note(b) {
   const n = !b.live && b.side < 2 && D.books[b.book] === 'DraftKings' && now.get(b.g)?.[b.m], cur = n && (b.m === 'ml' ? sg(n[b.side]) : (b.m === 'total' ? n[0] : sg(b.side ? -n[0] : n[0])) + ' at ' + sg(n[1 + b.side]));
   return `<span class="note${b.live || cur ? ' lv' : ''}"><span>${b.live ? 'Latest price' : cur ? 'Latest: ' + cur : 'Not live' + (w ? ', from ' + w : '')}</span><b>Good if better than ${sg(t ? t.now : b.even)}</b></span>`;
 }
+// Our own projections, from this season's scores (model.mjs). A second opinion only: they never change a score or the lock.
+let MD = null, pmore = 12;
+const phi = z => { const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2), p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p };
+const poisson = l => { const o = [Math.exp(-l)]; for (let i = 1; i < 15; i++) o.push(o[i - 1] * l / i); return o };
+function ours(b) {
+  const p = MD?.games[b.g.id], t = MD?.test[b.g.sp]; if (!p || !t || b.m === 'prop') return null;
+  if (b.m === 'ml') return b.side === 2 ? p.d ?? null : b.side ? 1 - p.w - (p.d || 0) : p.w;
+  const s = b.m === 'spread', v = b.side ? -1 : 1; // over or under, or either team with its line
+  if (!t.goals) return s ? phi(((p.a - p.h) * v + b.line) / t.sd) : phi((p.a + p.h - b.line) * v / t.st);
+  const x = poisson(p.a), y = poisson(p.h); let w = 0, l = 0; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) { const d = s ? (i - j) * v + b.line : (i + j - b.line) * v; if (d > 0) w += x[i] * y[j]; else if (d < 0) l += x[i] * y[j] }
+  return w / (w + l);
+}
+const oursText = b => { const q = ours(b); return q == null ? '' : `Our projection gives it ${pc(q)}.` };
+const market = g => { const v = g.ml.filter(Boolean).map(o => { const i = o.map(x => 1 / dec(x)); return i[0] / i.reduce((a, b) => a + b, 0) }).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null };
+function projections(games) {
+  const box = $('proj'), has = MD && Object.keys(MD.test || {}).length; box.hidden = !has; document.querySelector('nav a[href="#proj"]').hidden = !has; if (!has) return;
+  const L = games.map(g => { const p = MD.games[g.id], q = market(g); return p && q != null ? {g, p, q, gap: p.w - q} : null }).filter(Boolean).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+  out('plist2').innerHTML = L.slice(0, pmore).map(({g, p, q, gap}) => { const up = gap > 0, t = up ? g.an : g.hn, a = up ? p.w : 1 - p.w - (p.d || 0), m = up ? q : p.d != null ? null : 1 - q;
+    return `<div class="bet"><div><h3>${esc(g.an)} ${p.a}, ${esc(g.hn)} ${p.h}</h3><div class="sm dim">${esc(g.sp)}. ${esc(when(g))}${p.n ? ', neutral field' : ''}</div></div><div><div class="track"><i style="width:${a * 100}%"></i></div><div class="sm">${esc(t)} win ${pc(a)}.${m != null ? ` Sportsbooks say ${pc(m)}.` : ''}${p.d != null ? ` Draw ${pc(p.d)}.` : ''}</div></div><div class="ev"><b class="gap">${Math.round(Math.abs(gap) * 100)} pts</b><div class="sm dim">apart</div></div><span></span></div>` }).join('') || '<p style="padding:16px 0">No projections for these games. Try another day or sport.</p>';
+  $('pbtn').hidden = L.length <= pmore;
+  const lg = MD.log || [], n = (f, v) => lg.filter(l => l[f] === v).length, w = n('r', 1), l = n('r', -1), cw = n('c', 1), cl = n('c', -1);
+  $('ptest').textContent = 'Tested on this season’s past games, each projected only from earlier ones: ' + Object.entries(MD.test).map(([s, t]) => `${s} picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n} games and missed the margin by ${t.miss} on average`).join('. ') + '.';
+  $('plog').textContent = w + l ? `Real record since Dec 24: ${w}-${l} on winners${cw + cl ? `, ${cw}-${cl} against the spread` : ''}. About 52.4% against the spread is break-even at -110.` : 'Real record: starts with the Dec 24 games. Each projection is logged before the game and graded after it.';
+}
 function rowHTML(b) {
   const p = popular(b), pop = st.tab === 'pop' && b.m !== 'prop';
   return `<div class="bet"><div><h3>${esc(label(D, b))}</h3><div class="sm dim">${esc(b.g.sp)}. ${esc(match(b.g))}, ${esc(when(b.g))}</div>${note(b)}</div>
-<div><div class="track ${pop ? 'm' : ''}"><i style="width:${pop ? p.score : b.q * 100}%"></i></div><div class="sm">${pop ? esc(p.text) + '. ' : ''}Wins ${pc(b.q)}. ${b.kal ? `<b>${cents(b.cents)}</b> at Kalshi, like ${sg(Math.round(b.odds))} after the fee.` : `<b>${sg(b.odds)}</b> at ${esc(D.books[b.book])} pays ${pays(b.odds)}.`}${!pop && p.text ? ` <span class="dim">${esc(p.text)}.</span>` : ''}${b.n < 5 ? ` <span class="dim">Only ${b.n} books compared.</span>` : ''}${care(b) ? ` <b>${esc(care(b))}</b>` : ''}</div></div>
+<div><div class="track ${pop ? 'm' : ''}"><i style="width:${pop ? p.score : b.q * 100}%"></i></div><div class="sm">${pop ? esc(p.text) + '. ' : ''}Wins ${pc(b.q)}. ${b.kal ? `<b>${cents(b.cents)}</b> at Kalshi, like ${sg(Math.round(b.odds))} after the fee.` : `<b>${sg(b.odds)}</b> at ${esc(D.books[b.book])} pays ${pays(b.odds)}.`}${!pop && p.text ? ` <span class="dim">${esc(p.text)}.</span>` : ''}${oursText(b) ? ` <span class="dim">${oursText(b)}</span>` : ''}${b.n < 5 ? ` <span class="dim">Only ${b.n} books compared.</span>` : ''}${care(b) ? ` <b>${esc(care(b))}</b>` : ''}</div></div>
 <div class="ev">${evHTML(b.ev)}<div class="sm dim">per $100</div></div>${b.kal ? '<span></span>' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}</div>`;
 }
 function list() {
@@ -265,7 +289,7 @@ function hero() {
     else why.push(mid === b.line ? `The other ${other.length} books mostly have the same line at a worse price.` : `The other ${other.length} books are mostly at ${b.m === 'spread' ? sg(mid) : mid}, so this one stands out. That gap may close fast.`);
     why.push(`Stop taking it if the price gets worse than ${sg(b.even)}.`);
   } else why.push(b.ev > 0 ? 'Its edge is too small, or too few books price it.' : 'Skipping is the right play when every price is against you.');
-  const p = popular(b); if (p.text) why.push(`On this side: ${p.text}.`);
+  const p = popular(b); if (p.text) why.push(`On this side: ${p.text}.`); if (oursText(b)) why.push(oursText(b));
   if (log) why.push(`Earlier today the lock was ${log.p}, ${log.o}. It still counts in the record.`);
   if (g.wx) why.push('Weather: ' + g.wx + '.');
   out('lockbody').innerHTML = (L ? `<div class="buy"><span class="price">${sg(b.odds)} <small>at ${esc(D.books[b.book])}</small></span>${addBtn(b)}<span style="padding:0 18px">${st.slip.includes(id(b)) ? 'In your slip' : 'Add to slip'}</span></button></div>` : `<p>Nothing here clears the bar. The closest is ${esc(full(b))}, ${sg(b.odds)} at ${esc(D.books[b.book])}.</p>`)
@@ -300,6 +324,7 @@ function ten(games) {
     const b = r.b, p = r.p, x = [];
     if (p.text) x.push((b.m === 'prop' && !p.yes.length ? 'Experts are on the other side' : 'Backed by ' + p.text) + (p.yes.length || p.no.length ? ` (${[p.yes.length ? 'for: ' + who(p.yes) : '', p.no.length ? 'against: ' + who(p.no) : ''].filter(Boolean).join('; ')})` : '') + '.' + (p.off ? ' Some picks were on a different line.' : ''));
     else if (X) x.push('No published expert picks found, so it gets half marks for backing.');
+    if (oursText(b)) x.push(oursText(b));
     if (care(b)) x.push(care(b));
     if (mine) { const o = every.concat(props).find(q => bare(q) === bare(b)); if (o && o.book !== b.book && o.ev > b.ev + .005 && !offLine(o)) x.push(`${D.books[o.book]} has a better price: ${o.m === 'ml' ? '' : (o.m === 'spread' ? sg(o.line) : o.line) + ' at '}${sg(o.odds)}.`) }
     return `${i === good ? `<li class="turn">${good ? 'The price is against you on the rest. They fill out the ten on ' + (X ? 'win chance and backing.' : 'win chance.') : 'No price is in your favor right now. These are ranked mostly on win chance.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.m === 'total' ? label(D, b) + ' points' : label(D, b))}</h3><p class="sm"><b>${b.kal ? cents(b.cents) + '</b> at Kalshi, like ' + sg(Math.round(b.odds)) + ' after the fee' : sg(b.odds) + '</b> at ' + esc(D.books[b.book])}. ${esc(match(b.g))}, ${esc(when(b.g))}</p>${note(b)}</div>
@@ -361,7 +386,7 @@ function board(games) {
   out('board').innerHTML = order.map(s => { const q = D.stamps[s]; return `<h3 class="grp">${esc(s)}</h3>${q ? `<p class="sm dim" style="margin-bottom:12px">Odds from ${esc(q[0])}, ${ago(q[1])}${(Date.now() - new Date(q[1])) > 12 * 36e5 ? '. Lines have likely moved since' : ''}.</p>` : ''}` + G.filter(g => g.sp === s).map(g => {
     const key = g.sp + g.k + match(g), sides = g.ml.some(o => o && o.length > 2) ? [0, 1, 2] : [0, 1];
     const cell = (m, s) => { const b = by.get([g.sp, g.k, match(g), m, s].join('|')); if (!b) return '<div class="none">–</div>'; return `${addBtn(b, 'cell' + (b.ev > 0 ? ' good' : ''))}<b>${m === 'ml' ? sg(b.odds) : m === 'total' ? (s ? 'U ' : 'O ') + b.line : b.line === 0 ? 'PK' : sg(b.line)}</b><span>${m === 'ml' ? '' : sg(b.odds) + ' '}${SHORT[D.books[b.book]] || esc(D.books[b.book])}</span><span class="need">need ${sg(need(b))}</span></button>` };
-    return `<div class="game"><div class="gh"><span>${esc(when(g))}</span><span class="dim">${g.wx ? esc(g.wx) + '. ' : ''}${from(g) ? 'Prices from ' + from(g) : ''}</span></div><div class="gg"><div class="c"></div><div class="c">Spread</div><div class="c">Moneyline</div><div class="c">Total</div>${sides.map(x => `<div class="tm">${x === 2 ? 'Draw' : esc(x ? g.hn : g.an)}</div>${['spread', 'ml', 'total'].map(m => cell(m, x)).join('')}`).join('')}</div>${(n => n ? `<p class="sm nowl"><b>DraftKings now:</b> ${[n.spread && esc(g.an) + ' ' + sg(n.spread[0]) + ' (' + sg(n.spread[1]) + ')', n.ml && 'to win ' + sg(n.ml[0]) + ' / ' + sg(n.ml[1]), n.total && 'total ' + n.total[0]].filter(Boolean).join(', ')}${(b => b ? `. <b>Live chance:</b> ${esc(g.an)} ${pc(b.q)}, ${esc(g.hn)} ${pc(1 - b.q)}${trend.has(g) ? ` <span class="${trend.get(g) > 0 ? 'rise' : 'fall'}">${esc(g.an)} ${trend.get(g) > 0 ? 'up' : 'down'} ${pc(Math.abs(trend.get(g)))}</span>` : ''}` : '')(liveBets.find(b => b.g === g && b.m === 'ml' && !b.side))}${['spread', 'ml', 'total'].some(m => moved(g, m)) ? '. <b>Moved since the odds loaded.</b>' : ''}</p>` : '')(now.get(g))}<details data-k="${esc(key)}"${opened.has(key) ? ' open' : ''}><summary>All sportsbooks</summary><div>${opened.has(key) ? detail(g) : ''}</div></details></div>`;
+    return `<div class="game"><div class="gh"><span>${esc(when(g))}</span><span class="dim">${g.wx ? esc(g.wx) + '. ' : ''}${from(g) ? 'Prices from ' + from(g) : ''}</span></div><div class="gg"><div class="c"></div><div class="c">Spread</div><div class="c">Moneyline</div><div class="c">Total</div>${sides.map(x => `<div class="tm">${x === 2 ? 'Draw' : esc(x ? g.hn : g.an)}</div>${['spread', 'ml', 'total'].map(m => cell(m, x)).join('')}`).join('')}</div>${(n => n ? `<p class="sm nowl"><b>DraftKings now:</b> ${[n.spread && esc(g.an) + ' ' + sg(n.spread[0]) + ' (' + sg(n.spread[1]) + ')', n.ml && 'to win ' + sg(n.ml[0]) + ' / ' + sg(n.ml[1]), n.total && 'total ' + n.total[0]].filter(Boolean).join(', ')}${(b => b ? `. <b>Live chance:</b> ${esc(g.an)} ${pc(b.q)}, ${esc(g.hn)} ${pc(1 - b.q)}${trend.has(g) ? ` <span class="${trend.get(g) > 0 ? 'rise' : 'fall'}">${esc(g.an)} ${trend.get(g) > 0 ? 'up' : 'down'} ${pc(Math.abs(trend.get(g)))}</span>` : ''}` : '')(liveBets.find(b => b.g === g && b.m === 'ml' && !b.side))}${['spread', 'ml', 'total'].some(m => moved(g, m)) ? '. <b>Moved since the odds loaded.</b>' : ''}</p>` : '')(now.get(g))}${(p => p ? `<p class="sm nowl"><b>Our projection:</b> ${esc(g.an)} ${p.a}, ${esc(g.hn)} ${p.h}</p>` : '')(MD?.games[g.id])}<details data-k="${esc(key)}"${opened.has(key) ? ' open' : ''}><summary>All sportsbooks</summary><div>${opened.has(key) ? detail(g) : ''}</div></details></div>`;
   }).join('') }).join('') || '<p style="padding:20px 0">No games match. Try another team, day or sport.</p>';
   $('board').querySelectorAll('details').forEach(d => d.ontoggle = () => { const g = D.games.find(g => g.sp + g.k + match(g) === d.dataset.k); if (d.open) { opened.add(d.dataset.k); d.lastElementChild.innerHTML = detail(g) } else opened.delete(d.dataset.k) });
 }
@@ -438,7 +463,7 @@ function draw() {
   const U = new Set(up), S = new Set(games), on = b => U.has(b.g); Games = games;
   every = pool.all.filter(on); shown = every.filter(b => S.has(b.g)); props = pool.props.filter(on); fan = pool.fan.filter(on); kal = kalBets(up);
   hero(); ten(games); slip(); document.body.classList.remove('wait');
-  later([picks, () => propList(games), hands, () => board(games), back]);
+  later([picks, () => projections(games), () => propList(games), hands, () => board(games), back]);
 }
 const edgeOf = (h, r) => h.m === 'total' ? (h.side ? h.line - r.a - r.h : r.a + r.h - h.line) : h.side === 2 ? (r.a === r.h ? 1 : -1) : (h.side ? r.h - r.a : r.a - r.h) + (h.m === 'spread' ? h.line : 0);
 const word = (h, d) => d > 0 ? 'Won' : d < 0 || h.m === 'ml' && h.three ? 'Lost' : 'Push';
@@ -460,9 +485,11 @@ document.addEventListener('click', e => {
   }
   slip(); if (!b.isConnected) $('sbar').focus({preventScroll: true});
 });
+$('pbtn').onclick = () => { pmore += 12; projections(Games) };
 $('kbtn').onclick = () => { kmore += 20; ten(Games) };
 $('sbar').onclick = () => { slipOpen = !slipOpen; if (D) slip() };
-fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }).then(d => {
+Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }), fetch('model.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => null)]).then(([d, md]) => {
+  MD = md?.games && md.test ? md : null;
   D = d; prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
   const up = live();
   $('cg').innerHTML = [...new Set(up.map(g => g.sp))].map(p => `<optgroup label="${esc(p)}">${up.filter(g => g.sp === p).sort((a, b) => a.k < b.k ? -1 : 1).map(g => `<option value="${D.games.indexOf(g)}">${esc(match(g))}, ${esc(when(g))}</option>`).join('')}</optgroup>`).join('');

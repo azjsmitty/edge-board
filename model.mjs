@@ -4,12 +4,12 @@ import {readFileSync, writeFileSync} from 'node:fs';
 const DAY = 864e5, NOW = Date.now(), BASE = process.env.ESPN_BASE || 'https://site.api.espn.com/apis/site/v2/sports/';
 // from: first day of the season (month-day). half: days until a result counts half. pull: games of average added to every team. goals: low scoring
 const S = {
-  NBA: {p: 'basketball/nba', from: '10-19', half: 50, pull: 4, warm: 150},
-  NFL: {p: 'football/nfl', from: '09-03', half: 70, pull: 3, warm: 80},
-  NHL: {p: 'hockey/nhl', from: '10-01', half: 80, pull: 14, warm: 200, goals: 1},
-  'College football': {p: 'football/college-football', q: '&groups=80&limit=300', from: '08-22', half: 90, pull: 2.5, warm: 350},
+  NBA: {p: 'basketball/nba', from: '10-19', half: 60, pull: 10, warm: 150},
+  NFL: {p: 'football/nfl', from: '09-03', half: 150, pull: 3, warm: 80},
+  NHL: {p: 'hockey/nhl', from: '10-01', half: 200, pull: 3, warm: 200, goals: 1},
+  'College football': {p: 'football/college-football', q: '&groups=80&limit=300', from: '08-22', half: 60, pull: 0.7, warm: 350},
   'College basketball': {p: 'basketball/mens-college-basketball', q: '&groups=50&limit=400', from: '11-01', half: 60, pull: 3.5, warm: 900},
-  'Premier League': {p: 'soccer/eng.1', from: '08-08', half: 150, pull: 7, warm: 70, goals: 1}
+  'Premier League': {p: 'soccer/eng.1', from: '08-08', half: 300, pull: 8, warm: 70, goals: 1}
 };
 const read = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return d } };
 const D = read('data.json', {games: []}), C = read('results.json', {}), P = read('model.json', {log: []});
@@ -39,7 +39,7 @@ function awayWin(a, h, sd) { // low-scoring sports: every score from 0-0 to 14-1
   if (sd) return cdf((a - h) / sd); const q = l => { const o = [Math.exp(-l)]; for (let i = 1; i < 15; i++) o.push(o[i - 1] * l / i); return o }, x = q(Math.max(.2, a)), y = q(Math.max(.2, h)); let w = 0, t = 0;
   for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) { const p = x[i] * y[j]; if (i > j) w += p; else if (i === j) t += p } return [w, t];
 }
-const nm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').trim(), is = (t, n) => [t.displayName, t.name, t.shortDisplayName, t.location].some(x => nm(x) === nm(n)) || nm(t.displayName).startsWith(nm(n) + ' ') || nm(n).startsWith(nm(t.displayName) + ' ');
+const nm = s => String(s || '').toLowerCase().replace(/&/g, 'and').normalize('NFD').replace(/[^a-z0-9 ]/g, '').trim(), is = (t, n) => [t.displayName, t.name, t.shortDisplayName, t.location].some(x => nm(x) === nm(n)) || nm(t.displayName).startsWith(nm(n) + ' ') || nm(n).startsWith(nm(t.displayName) + ' ');
 const out = {made: new Date(NOW).toISOString(), games: {}, test: {}, log: P.log || []};
 
 for (const sp of new Set(D.games.map(g => g.sp))) { const c = S[sp]; if (!c) continue; try {

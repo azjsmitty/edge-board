@@ -41,7 +41,7 @@ nav .links{display:flex;overflow-x:auto;scrollbar-width:none;gap:20px}nav a[hidd
 #top .add{background:#fff;color:#0d1238;border:0;font-weight:600;min-height:47px}#top .buy{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
 @media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}#balls{max-width:330px;gap:5px}.facts{gap:4px 24px}nav .links{width:100%}}
 </style>
-<nav><div class="in" style="width:min(90vw,calc(100vw - 32px))"><h1>Edge board</h1><span id="pulse" class="off">Connecting</span><div class="links"><a href="#ten">Top 10</a><a href="#ten" data-who="live">Live</a><a href="#ten" data-who="fan">FanDuel</a><a href="#ten" data-who="kalshi">Kalshi</a><a href="#picks">All bets</a><a href="#hot">Hot hands</a><a href="#money">Public money</a><a href="#games">Games</a><a href="#check">Check a price</a><a href="#record">Record</a></div></div></nav>
+<nav><div class="in" style="width:min(90vw,calc(100vw - 32px))"><h1>Edge board</h1><span id="pulse" class="off">Connecting</span><div class="links"><a href="#ten">Top 10</a><a href="#ten" data-who="live">Live</a><a href="#ten" data-who="fan">FanDuel</a><a href="#ten" data-who="kalshi">Kalshi</a><a href="#picks">All bets</a><a href="#proj">Projections</a><a href="#hot">Hot hands</a><a href="#money">Public money</a><a href="#games">Games</a><a href="#check">Check a price</a><a href="#record">Record</a></div></div></nav>
 <div id="tick" aria-hidden="true" class="none"><p>Loading live scores and lines</p></div>
 <header id="top" class="band"><div class="in">
 <div class="row" id="sports" aria-label="Sport"></div><div class="row" id="days" aria-label="Day" style="margin-top:6px"></div>
@@ -74,6 +74,7 @@ nav .links{display:flex;overflow-x:auto;scrollbar-width:none;gap:20px}nav a[hidd
 </div></section>
 
 <style>#props{background:var(--soft)}#props .track{background:light-dark(#d3d9fa,#262c60)}.yes{grid-template-columns:minmax(0,1.35fr) minmax(0,1.7fr) 112px}@media(max-width:700px){.yes{grid-template-columns:minmax(0,1fr) auto}}</style>
+<section class="band" id="proj" hidden><div class="in"><h2>Our projections</h2><p class="lead dim">Our own score for every game, built from this season's results, with recent games counting more. Biggest disagreements with the sportsbooks come first. The projections do not know about injuries, trades or weather, so a big gap usually means they are missing something, not that you found a free bet. They never change the scores or the lock.</p><div id="plist2"></div><button type="button" id="pbtn" style="margin-top:14px" hidden>Show more</button><p class="sm" id="plog" style="margin-top:20px;font-weight:600"></p><p class="sm dim" id="ptest" style="margin-top:6px;max-width:90ch"></p></div></section>
 <section class="band" id="props" hidden><div class="in"><h2>Prop bets</h2><p class="lead dim">Bets on players and moments, best value first. Books disagree more on props, so the gaps are bigger, but they also close fast and limits are lower. The lock never comes from here.</p>
 <div class="row" id="pkinds"></div><div id="plist" style="margin-top:14px"></div><p class="sm dim" id="pstamp" style="margin-top:14px"></p></div></section>
 
@@ -180,5 +181,6 @@ button,a,summary,select{touch-action:manipulation;-webkit-tap-highlight-color:tr
 .note{display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;margin-top:6px;font-size:14px;line-height:1.35}.note>span{color:var(--dim);border:1px solid #3a4b96;padding:1px 7px}.note.lv>span{color:#04060f;background:var(--flag);border-color:var(--flag)}.note b{color:var(--flag);font-weight:600}#lockbody .note{margin-top:12px;font-size:15px}#top .note>span{color:#d3daff;border-color:#a9b6ff80}
 .cell .need{display:block;white-space:nowrap;color:var(--flag);font-weight:600}.cell.good .need{color:#04060f}.cell[aria-pressed=true] .need{color:#fff}
 @media(max-width:700px){.cell{padding-left:0!important;padding-right:0!important}.cell .need{font-size:12px;letter-spacing:-.02em}}
+.gap{font-size:22px;color:var(--ink)}#proj{background:linear-gradient(180deg,#0a1130,#070b1c)}
 </style>
 <script src="engine.js"></script><script src="app.js"></script></body></html>
