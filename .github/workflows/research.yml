@@ -1,0 +1,23 @@
+name: Research data
+# Downloads past prices for testing the methods. It only reads, and it never touches the site.
+on:
+  push:
+    branches: [main]
+    paths: [research/**, .github/workflows/research.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+      - run: node research/soccer-books.mjs
+      - run: node research/kalshi-history.mjs
+        continue-on-error: true
+      - uses: actions/upload-artifact@v5
+        with:
+          name: research
+          path: out
+          retention-days: 7
