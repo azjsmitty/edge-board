@@ -1,0 +1,28 @@
+name: Watch the clock
+# The site's clock is a chain: each "Kalshi prices" run starts the next one. If a run fails, times out or is cancelled, nothing would start the next.
+# This wakes up every time one ends, for any reason, and starts a new one if none is waiting or running.
+on:
+  workflow_run:
+    workflows: [Kalshi prices]
+    types: [completed]
+  schedule:
+    - cron: '23,53 * * * *' # and twice an hour, if GitHub's own timer ever works here
+  workflow_dispatch:
+permissions:
+  actions: write # only to start "Kalshi prices"
+concurrency:
+  group: watch
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the clock again if it stopped
+        run: |
+          sleep 30 # the next run needs a moment to appear
+          alive() { for s in in_progress queued waiting requested pending; do N=$(gh run list -w kalshi.yml -s $s --json databaseId -q length) || return 0; [ "$N" -gt 0 ] && return 0; done; return 1; }
+          if alive; then echo "The clock is running"; exit 0; fi
+          for i in 1 2 3 4 5; do gh workflow run kalshi.yml --ref main && echo "The clock had stopped, so it was started again" && exit 0; sleep 15; done; exit 1

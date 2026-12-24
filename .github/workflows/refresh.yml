@@ -11,6 +11,20 @@ permissions:
   pages: write
   id-token: write
 jobs:
+  clock: # a second check on the clock (watch.yml is the first): every push, such as Claude's each morning, also restarts it if it stopped
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sleep 45
+          for s in in_progress queued waiting requested pending; do N=$(gh run list -w kalshi.yml -s $s --json databaseId -q length) || exit 0; if [ "$N" -gt 0 ]; then echo "The clock is running"; exit 0; fi; done
+          gh workflow run kalshi.yml --ref main && echo "The clock had stopped, so it was started again"
   due:
     runs-on: ubuntu-latest
     outputs:
