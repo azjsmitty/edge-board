@@ -1,0 +1,26 @@
+name: Kalshi prices
+on:
+  schedule:
+    - cron: '3-53/10 0-7,13-23 * * *' # every 10 minutes from early morning to midnight in Denver; GitHub may start it late
+  push:
+    branches: [main]
+    paths: [kalshi.mjs, .github/workflows/kalshi.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: kalshi
+  cancel-in-progress: true
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: node kalshi.mjs
+      - name: Store on the live branch # one commit, replaced each time, so the project's history stays small
+        run: |
+          mkdir /tmp/live && cp kalshi.json /tmp/live/ && cd /tmp/live
+          git init -q -b live && git add kalshi.json
+          git -c user.name="Edge board refresh" -c user.email="actions@users.noreply.github.com" commit -qm "Kalshi prices"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live
