@@ -1,21 +1,9 @@
-// Looks at which free prices exist for new sports and bet types. Read-only.
-const zz=ms=>new Promise(z=>setTimeout(z,ms));
-const j=async u=>{for(let i=0;i<5;i++){const r=await fetch(u,{signal:AbortSignal.timeout(25000)});if(r.status===429){await zz(1500*(i+1));continue}if(!r.ok)throw Error(r.status+' '+u.slice(0,140));return r.json()}throw Error('429')};
-const K='https://external-api.kalshi.com/trade-api/v2';
-const T=async(n,f)=>{try{await f()}catch(e){console.log('ERR',n,e.message)}};
-await T('series',async()=>{
-  const S=(await j(K+'/series?category=Sports')).series||[];
-  const pre=/^KX(NBA|NFL|NHL|NCAAF|NCAAMB|NCAAWB|EPL|MLS|UCL|UEL|LALIGA|SERIEA|BUNDESLIGA|LIGUE1|LIGAMX|EREDIVISIE|EFL|SAUDI|BRASIL|UFC|ATP|WTA|TENNIS|PGA|GOLF|DPWORLD|LIV|F1|NASCAR|INDY|BOXING|MMA)/;
-  const kind=/(1H|2H|1Q|2Q|3Q|4Q|1P|2P|3P|HALF|QTR|TEAMTOTAL|TT|GAME|MATCH|FIGHT|SPREAD|TOTAL|BTTS|SET|MAKECUT|TOP5|TOP10|TOP20|H2H|RACE|OVERTIME|CORNER|MOV|DISTANCE|ROUND|EXACT|PARLAY|COMBO|SGP)$/;
-  const L=S.filter(s=>pre.test(s.ticker)&&kind.test(s.ticker));
-  console.log('candidates',L.length);
-  let i=0;for(const s of L){if(i++>330)break;await zz(120);await T(s.ticker,async()=>{const r=await j(`${K}/markets?series_ticker=${s.ticker}&status=open&limit=1000`);const M=r.markets||[];if(!M.length)return;const q=M.filter(m=>+m.yes_ask_dollars>0&&+m.yes_bid_dollars>0&&m.yes_ask_dollars-m.yes_bid_dollars<=.05);const m=q[0]||M[0];const ev=new Set(M.map(m=>m.event_ticker)).size;console.log('S',s.ticker,ev+'/'+M.length+'/'+q.length,[m.ticker,m.title,m.yes_sub_title,m.floor_strike,m.yes_bid_dollars+'/'+m.yes_ask_dollars,m.expected_expiration_time].join(' | ').slice(0,230))})}
-});
+// Looks at ESPN's DraftKings props. Read-only.
+const j=async u=>{const r=await fetch(u.replace('http:','https:'),{signal:AbortSignal.timeout(25000)});if(!r.ok)throw Error(r.status+' '+u);return r.json()};
 const E='https://site.api.espn.com/apis/site/v2/sports/';
-for(const p of['basketball/mens-college-basketball','basketball/womens-college-basketball','tennis/atp','mma/ufc','golf/pga','racing/f1','racing/nascar-premier','soccer/esp.1','soccer/ita.1','soccer/ger.1','soccer/fra.1','soccer/uefa.champions','soccer/usa.1','soccer/mex.1','soccer/eng.2','soccer/uefa.europa','soccer/ned.1'])
-  await T(p,async()=>{let nx='';const out=[];for(const d of['','20261226','20261228','20261229','20261230','20270102','20270103','20270105']){const r=await j(E+p+'/scoreboard?'+(p.includes('college')?'groups=50&':'')+(d?'dates='+d:''));if(!d)nx=(r.leagues?.[0]?.calendar||[]).slice(0,3).map(c=>typeof c==='string'?c:c.label+' '+c.startDate).join(';');const L=r.events||[];const C=L.flatMap(e=>e.competitions||e.groupings?.flatMap(g=>g.competitions)||[]);const o=C.filter(c=>c?.odds?.[0]);out.push(d+':'+L.length+'/'+o.length);if(o[0]&&out.ex==null)out.ex=L[0].name+JSON.stringify(o[0].odds[0]).slice(0,500)}console.log('E',p,out.join(' '),out.ex||'',nx.slice(0,200))});
-await T('core',async()=>{const sb=await j(E+'football/nfl/scoreboard');for(const e of sb.events.slice(0,2)){const r=await j(`https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/${e.id}/competitions/${e.id}/odds`);console.log('CORE',e.name,r.count,JSON.stringify(r.items?.map(i=>[i.provider?.name,Object.keys(i)])).slice(0,600));const pb=r.items?.map(i=>i.propBets?.$ref).find(Boolean);if(pb){const p=await j(pb.replace('http:','https:')+(pb.includes('?')?'&':'?')+'limit=1000');const n={};for(const x of p.items||[])n[x.type?.name]=(n[x.type?.name]||0)+1;console.log('PROPBETS',p.count,JSON.stringify(n).slice(0,3000),JSON.stringify(p.items?.slice(0,2)).slice(0,1200))}}});
-await T('poly',async()=>{const r=await j('https://gamma-api.polymarket.com/sports/market-types');console.log('P types',r.marketTypes.filter(t=>/half|quarter|period|team_total|tennis|ufc|golf|set|soccer|both|draw|spread|total|money/.test(t)).join(' ').slice(0,3500));
- const G='https://gamma-api.polymarket.com/markets?closed=false&active=true&limit=100&order=gameStartTime&ascending=true&game_start_time_min='+new Date().toISOString()+'&game_start_time_max='+new Date(Date.now()+6*864e5).toISOString();
- const n={};for(let off=0;off<6000;off+=100){const M=await j(G+'&offset='+off);for(const m of M){const k=(m.events?.[0]?.slug||'').split('-')[0]+'|'+m.sportsMarketType;const o=n[k]||=[0,0];o[0]++;if(m.bestAsk-m.bestBid<=.04)o[1]++}if(M.length<100)break}
- console.log('P next 6 days',Object.entries(n).sort((a,b)=>b[1][1]-a[1][1]).slice(0,140).map(x=>x[0]+' '+x[1].join('/')).join(', '))});
+for(const[p,s,l]of[['football/nfl','football','nfl'],['basketball/nba','basketball','nba'],['hockey/nhl','hockey','nhl'],['football/college-football','football','college-football'],['soccer/eng.1','soccer','eng.1'],['basketball/mens-college-basketball','basketball','mens-college-basketball']])try{
+ let sb=await j(E+p+'/scoreboard'+(p.includes('mens')?'?groups=50':p.includes('nba')?'?dates=20261225':p.includes('nhl')?'?dates=20261226':''));let k=0;
+ for(const e of sb.events){if(e.status.type.state!=='pre')continue;const r=await j(`https://sports.core.api.espn.com/v2/sports/${s}/leagues/${l}/events/${e.id}/competitions/${e.id}/odds`);const pb=r.items?.map(i=>i.propBets?.$ref).find(Boolean);console.log(p,e.name,e.date,'odds',r.count,!!pb);if(!pb){if(++k>2)break;continue}
+  const q=await j(pb+(pb.includes('?')?'&':'?')+'limit=1000');const n={};for(const x of q.items||[]){const t=x.type.name;(n[t]||=[]).push(x)}
+  for(const[t,L]of Object.entries(n)){const f=L[0],g=L[1];const s=x=>x&&JSON.stringify({a:x.athlete?.$ref?.match(/athletes\/(\d+)/)?.[1],t:x.team?.$ref?.match(/teams\/(\d+)/)?.[1],o:x.odds,c:x.current,...Object.fromEntries(Object.entries(x).filter(([k])=>!['competition','athlete','team','provider','type','odds','current','open','lastUpdated','$ref'].includes(k)))});console.log('PB',l,t,L.length,s(f).slice(0,330),(s(g)||'').slice(0,330))}break}
+}catch(x){console.log('ERR',p,x.message)}
