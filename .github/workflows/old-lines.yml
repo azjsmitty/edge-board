@@ -1,0 +1,14 @@
+name: Old lines
+on:
+  push:
+    branches: [main]
+    paths: [research/old-lines.mjs]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+      - run: node research/old-lines.mjs

@@ -3,7 +3,7 @@ name: Research data
 on:
   push:
     branches: [main]
-    paths: [research/**, '!research/settle-check.mjs', .github/workflows/research.yml]
+    paths: [research/**, '!research/settle-check.mjs', '!research/old-lines.mjs', .github/workflows/research.yml]
   workflow_dispatch:
 permissions:
   contents: read
