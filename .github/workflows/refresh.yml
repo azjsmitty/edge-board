@@ -63,9 +63,9 @@ jobs:
         continue-on-error: true
       - run: node model.mjs # our own projections; the site still goes out if this fails
         continue-on-error: true
-      - name: Player projections
+      - name: Game and player projections
         continue-on-error: true
-        run: pip install -q pandas numpy && python3 props/serve.py
+        run: pip install -q pandas numpy; python3 props/games.py; python3 props/serve.py
       - run: node paper.mjs # locks and settles Claude's $100 pretend bets
         continue-on-error: true
       - name: Save the new odds

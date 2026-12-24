@@ -4,7 +4,7 @@ const sg = n => n > 0 ? '+' + n : '' + n, pc = x => (x * 100).toFixed(1) + '%', 
 const TYPE = {spread: 'Spreads', ml: 'Moneylines', total: 'Totals'}, ONE = {spread: 'Spread', ml: 'Moneyline', total: 'Total'};
 const SHORT = {Bet365: 'bet365', BetMGM: 'BetMGM', DraftKings: 'DraftKgs', Caesars: 'Caesars', FanDuel: 'FanDuel', 'Hard Rock': 'HardRock', Fanatics: 'Fanatics', BetRivers: 'BetRivers', 'theScore Bet': 'theScore'};
 const ICON = {NFL: 'foot', 'College football': 'foot', NBA: 'hoop', WNBA: 'hoop', 'College basketball': 'hoop', 'Premier League': 'socc', Soccer: 'socc', NHL: 'puck'};
-const st = {sport: 'all', day: '', type: 'all', tab: 'value', ex: 1.5, mo: 1, stake: 100, slip: [], ps: '', pk: 'all', who: 'all'};
+const st = {sport: 'all', day: '', type: 'all', tab: 'value', ex: 1.5, mo: 1, stake: 100, slip: [], ps: 'best', al: false, pk: 'all', who: 'all'};
 try { Object.assign(st, JSON.parse(localStorage.getItem('edge-auto') || '{}')) } catch (e) {}
 if (!Array.isArray(st.slip)) st.slip = [];
 // Write to the page only when something changed, so a refresh never disturbs what you are reading
@@ -204,7 +204,7 @@ async function beat() {
       if (state === 'pre' && o && /draft/i.test(o.provider?.name || '')) now.set(g, readOdds(o)); else now.delete(g);
     } } catch (e) {} }));
   await Promise.all([ok ? reprice() : null, kalshi()]); newer();
-  if (!ok) return; checked = Date.now(); scores.splice(0, scores.length, ...S); draw(); ticker(); record(); if (typeof check === 'function') check();
+  if (!ok) return; checked = Date.now(); scores.splice(0, scores.length, ...S); draw(); alerts(); ticker(); record(); if (typeof check === 'function') check();
 }
 // How far DraftKings has moved since the odds were loaded, for one kind of bet
 function moved(g, m) {
@@ -269,17 +269,18 @@ function mine() {
   const B = ME.bets, G = B.filter(b => b.r), sum = L => L.reduce((s, b) => s + b.pl, 0), risk = L => L.filter(b => b.r !== 'P').length * 100, wk = monday(new Date().toLocaleDateString('en-CA', {timeZone: 'America/New_York'})), now = G.filter(b => monday(b.k) === wk);
   out('mtop').innerHTML = `<div>${gain(sum(G))}<span>total profit</span></div><div>${gain(sum(now))}<span>this week</span></div><div><b>${wins3(G)}</b><span>won and lost</span></div><div><b>${risk(G) ? (sum(G) / risk(G) * 100).toFixed(1).replace('-', '−') + '%' : '–'}</b><span>return on money bet</span></div>`;
   const W = [...new Set(B.map(b => monday(b.k)))].sort().reverse(); out('mweeks').innerHTML = '<thead><tr><th>Week of</th><th>Bets</th><th>Record</th><th>Profit</th></tr></thead><tbody>' + W.map(w => { const L = B.filter(b => monday(b.k) === w), D = L.filter(b => b.r), left = L.length - D.length; return `<tr><td>${dayOf(w)}</td><td>${L.length}</td><td>${D.length ? wins3(D) : ''}${left ? `${D.length ? ', ' : ''}${left} open` : ''}</td><td>${D.length ? gain(sum(D)) : '–'}</td></tr>` }).join('') + '</tbody>';
-  const row = (b, x) => `<div class="mb"><div><h3>${esc(b.p)}</h3><div class="sm dim">${esc(b.sp)}. ${esc(b.g)}, ${esc(b.r ? dayOf(b.k.slice(0, 10)) : when(b))}${b.s ? `. Final ${b.s[0]}-${b.s[1]}` : ''}</div></div><div>${x}<div class="sm dim">${sg(b.odds)} at ${esc(b.book)}</div></div><p class="sm why">${b.q ? `<b>${Math.round(b.q * 100)}% confident, needs ${Math.round(100 / dec(b.odds))}% to pay off.</b> ` : ''}${esc(b.why)}</p></div>`, late = b => Date.now() > new Date(b.k);
+  const row = (b, x) => `<div class="mb"><div><h3>${esc(b.p)}</h3><div class="sm dim">${esc(b.sp)}. ${esc(b.g)}, ${esc(b.r ? dayOf(b.k.slice(0, 10)) : when(b))}${b.s ? `. Final ${b.s[0]}-${b.s[1]}` : b.got != null ? `. He finished with ${b.got}` : ''}${b.c ? `. ${b.c.v > 0 ? 'Beat' : 'Did not beat'} the closing price${b.c.l != null ? ` (closed ${b.m === 'total' ? b.c.l : sg(b.c.l)})` : b.c.o != null ? ` (closed ${sg(b.c.o)})` : ''}` : ''}</div></div><div>${x}<div class="sm dim">${b.cents ? b.cents + '¢' : sg(b.odds)} at ${esc(b.book)}</div></div><p class="sm why">${b.q ? `<b>${Math.round(b.q * 100)}% confident, needs ${Math.round(100 / dec(b.odds))}% to pay off.</b> ` : ''}${esc(b.why)}</p></div>`, late = b => Date.now() > new Date(b.k);
   out('mopen').innerHTML = B.filter(b => !b.r).sort((a, b) => a.k < b.k ? -1 : 1).map(b => row(b, late(b) ? 'Waiting' : `wins $${((dec(b.odds) - 1) * 100).toFixed(0)}`)).join('') || '<p style="padding:14px 0">Nothing open right now.</p>';
   $('mtoday').textContent = ME.today ? `${dayOf(ME.today.d)}: ${ME.today.text}` : '';
   out('mnotes').innerHTML = ME.notes?.length ? '<h3 class="grp">What Claude has learned</h3>' + ME.notes.map(x => `<p class="sm" style="padding:8px 0;max-width:80ch"><b>${dayOf(x.d)}.</b> ${esc(x.text)}</p>`).join('') : '';
+  const CL = B.filter(b => b.c), cw = CL.filter(b => b.c.v > 0).length; $('mclose').textContent = CL.length ? `Beat the closing price on ${cw} of ${CL.length} bets, by ${(CL.reduce((s, b) => s + b.c.v, 0) / CL.length).toFixed(1).replace('-', '−')}% on average. This shows skill sooner than wins do, because the last price before a game is the most accurate one.` : 'Closing prices: none yet. After each game starts, the bet is compared with DraftKings’ last price. Beating it shows skill sooner than wins do.';
   const F = G.filter(b => b.r !== 'P' && b.q), hits = F.filter(b => b.r === 'W').length; $('mconf').textContent = F.length >= 10 ? `Over ${F.length} settled bets, average confidence was ${Math.round(F.reduce((s, b) => s + b.q, 0) / F.length * 100)}% and ${Math.round(hits / F.length * 100)}% won.` : '';
   const Z = G.sort((a, b) => a.k < b.k ? 1 : -1); out('mdone').innerHTML = Z.length ? '<h3 class="grp">Results</h3>' + Z.slice(0, mmore).map(b => row(b, b.void ? 'Called off' : b.r === 'P' ? 'Tie, $0' : gain(b.pl))).join('') : ''; $('mbtn').hidden = Z.length <= mmore;
 }
 // Injuries, trades, weather and player projections, collected by players.mjs and props.mjs
 let INJ = {}, NEWS = null, PP = null, plmore = 12, seek = '';
 const nameKey = s => String(s).toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/ (jr|sr|ii|iii|iv)$/, '').trim();
-const STAT = {pts: ['Points', 'points'], reb: ['Rebounds', 'rebounds'], ast: ['Assists', 'assists'], tpm: ['Threes', 'threes'], pyd: ['Passing yards', 'passing yards'], ryd: ['Rushing yards', 'rushing yards'], rcy: ['Receiving yards', 'receiving yards'], rec: ['Catches', 'catches'], td: ['Touchdowns', 'touchdowns'], sog: ['Shots', 'shots on goal'], pt: ['NHL points', 'points'], g: ['Goals', 'goals'], as: ['NHL assists', 'assists']};
+const STAT = {pts: ['Points', 'points'], reb: ['Rebounds', 'rebounds'], ast: ['Assists', 'assists'], tpm: ['Threes', 'threes'], pra: ['Pts + reb + ast', 'points, rebounds and assists'], pr: ['Pts + reb', 'points and rebounds'], pa: ['Pts + ast', 'points and assists'], ra: ['Reb + ast', 'rebounds and assists'], stl: ['Steals', 'steals'], blk: ['Blocks', 'blocks'], td: ['Anytime touchdown', 'touchdowns'], ftd: ['First touchdown', 'first touchdowns'], pyd: ['Passing yards', 'passing yards'], ptd: ['Passing touchdowns', 'passing touchdowns'], ryd: ['Rushing yards', 'rushing yards'], rcy: ['Receiving yards', 'receiving yards'], rec: ['Catches', 'catches'], rry: ['Rush + receiving yards', 'rushing and receiving yards'], cmp: ['Completions', 'completions'], att: ['Pass attempts', 'pass attempts'], carries: ['Carries', 'carries'], g: ['Goals', 'goals'], sog: ['Shots on goal', 'shots on goal'], pt: ['Hockey points', 'points'], as: ['Hockey assists', 'assists']};
 function moreThan(mu, line, v) { const r = mu / (v - 1), b = 1 - 1 / v; let p = Math.exp(-r * Math.log(v)), s = 0; for (let k = 0; k <= line; k++) { s += p; p *= (k + r) / (k + 1) * b } return Math.min(1, Math.max(0, 1 - s)) }
 function news(t) { // weather and injury lists for every game
   NEWS = t; for (const sp in t.inj || {}) { INJ[sp] = {}; for (const i of Object.values(t.inj[sp])) if (i[5]) INJ[sp][nameKey(i[5])] = i[0] }
@@ -296,19 +297,66 @@ function who(g) { // plain sentences on who is missing, who is new and what it d
   if (y.t <= -1.5 && proj(g)) x.push(`Weather takes about ${Math.abs(y.t)} points off our projected total.`); return x.map(s => s.replace('..', '.'));
 }
 const trades = g => (NEWS?.moves?.[g.sp] || []).filter(m => g.ids?.includes(m[1])).slice(0, 3).map(m => `${new Date(m[0] + 'T18:00Z').toLocaleDateString([], {month: 'short', day: 'numeric'})}, ${m[2]}: ${m[3]}`);
+// ---- Player props: what each player should do, and the price any bet on him needs ----
+const YN = new Set(['td', 'ftd', 'ptd', 'g', 'fg']), KST = {car: 'carries'}, logit = q => Math.log(q / (1 - q)), unlogit = x => 1 / (1 + Math.exp(-x)), mid01 = q => Math.min(.985, Math.max(.015, q));
+let KX = null, KXfor = null;
+function kalProps() { // Kalshi's player prices by game, player and stat
+  if (!KAL?.props || Date.now() - new Date(KAL.made) > 3 * 36e5) return new Map(); if (KXfor === KAL.made) return KX; KX = new Map(); KXfor = KAL.made;
+  for (const [k, t, n, s0, line, yes, no] of KAL.props) { if (yes == null || no == null || yes + no > 1.12) continue; const key = [k, t, nameKey(n), KST[s0] || s0].join('|'); if (!KX.has(key)) KX.set(key, []); KX.get(key).push({line, yes, no, m: (yes + 1 - no) / 2}) }
+  for (const v of KX.values()) v.sort((a, b) => a.line - b.line); return KX;
+}
+const kalFor = (r, g) => kalProps().get([g.k, g.a, nameKey(PP.who[r[1]][0]), r[3]].join('|')) || [];
+const rawChance = (r, sp, line) => r[3] === 'ftd' ? r[4] : moreThan(r[4], line, PP.v[sp][r[3]] || 1.05);
+// Our best estimate: halfway between our number and Kalshi's price for the nearest line. Without a Kalshi price it is ours alone.
+function fairChance(r, g, line) { const q = mid01(rawChance(r, g.sp, line)), K = kalFor(r, g); if (!K.length) return {q, own: q}; const k = K.reduce((a, b) => Math.abs(b.line - line) < Math.abs(a.line - line) ? b : a), d = logit(mid01(k.m)) - logit(mid01(rawChance(r, g.sp, k.line))); return {q: unlogit(logit(q) + d / 2), own: q, k: k.line === line || r[3] === 'ftd' ? k : null, near: k} }
+// The worst price still worth taking, with 3% to spare (6% when nobody else's price backs us up)
+function needs(q, backed) { const d = (backed ? 1.03 : 1.06) / Math.min(.97, Math.max(.01, q)), x = d >= 2 ? (d - 1) * 100 : -100 / (d - 1), s = Math.abs(x) >= 1000 ? 50 : Math.abs(x) >= 300 ? 10 : 5, v = Math.ceil(x / s) * s; return v > -100 && v < 100 ? 100 : v }
+const orBetter = (q, b) => q < .02 ? 'Skip' : sg(needs(q, b));
+const step = (s, mu) => ({pyd: 25, ryd: mu > 45 ? 10 : 5, rry: 10, rcy: mu > 45 ? 10 : 5, pra: 3, pts: 3, pr: 3, pa: 3, att: 2, cmp: 2, carries: 2})[s] || 1;
+function mainLine(r, g) { const s = r[3], K = kalFor(r, g); if (YN.has(s) && s !== 'ptd') return .5; if (K.length) return K.reduce((a, b) => Math.abs(b.m - .5) < Math.abs(a.m - .5) ? b : a).line; let l = Math.max(.5, Math.floor(r[4]) + .5); while (l > .5 && rawChance(r, g.sp, l) < .5 && Math.abs(rawChance(r, g.sp, l - 1) - .5) < Math.abs(rawChance(r, g.sp, l) - .5)) l--; return l }
+const what = (s, line, side) => s === 'ftd' ? 'First touchdown' : s === 'fg' ? 'First goal' : s === 'td' ? (line < 1 ? side ? 'No touchdown' : 'Anytime touchdown' : `${line + .5} or more touchdowns`) : s === 'g' && line < 1 ? side ? 'No goal' : 'To score a goal' : `${side ? 'Under' : 'Over'} ${line} ${STAT[s][1]}`;
+const cautious = (r, g) => !!(PP.who[r[1]][2]) || INJ[g.sp]?.[nameKey(PP.who[r[1]][0])] === 'Questionable';
+let openP = new Set();
+function ladder(r, g) { // every nearby line with the price each side needs
+  const s = r[3], m = mainLine(r, g), t = step(s, r[4]), S = s === 'td' ? [.5, 1.5, 2.5] : s === 'ftd' ? [.5] : [...new Set([-3, -2, -1, 0, 1, 2, 3].map(i => m + i * t).filter(l => l > 0))];
+  return `<table class="lad"><thead><tr><th>Line<th>Over, good at<th>Under, good at</tr></thead><tbody>${S.map(l => { const f = fairChance(r, g, l), b = !!f.near; return `<tr><td>${s === 'td' ? l + .5 + '+' : l}</td><td>${orBetter(f.q, b)}</td><td>${orBetter(1 - f.q, b)}</td></tr>` }).join('')}</tbody></table>`;
+}
+function bestProps(G) { // Kalshi's player prices that look too low, both sides
+  const out_ = []; for (const r of PP.rows) { const g = G.get(r[0]); if (!g || cautious(r, g)) continue; for (const k of kalFor(r, g)) { const own = mid01(rawChance(r, g.sp, k.line)), f = fairChance(r, g, k.line).q; if (Math.abs(own - k.m) > .1 || Math.abs(logit(own) - logit(mid01(k.m))) > .5) continue; // further apart than that and we are nearly always missing news
+    for (const side of r[3] === 'ftd' ? [0] : [0, 1]) { const c = side ? k.no : k.yes, q = side ? 1 - f : f, ev = q / kfee(c) - 1; if (c < .15 || c > .85 || ev < .01) continue; out_.push({r, g, side, line: k.line, c, q, own: side ? 1 - own : own, m: side ? 1 - k.m : k.m, ev}) } } }
+  const seen = {}; return out_.sort((a, b) => b.ev * b.q - a.ev * a.q).filter(x => (seen[x.r[1]] = (seen[x.r[1]] || 0) + 1) <= 1);
+}
 function playerList(games) {
   const box = $('players'), has = !!PP?.rows?.length; box.hidden = !has; document.querySelector('nav a[href="#players"]').hidden = !has; if (!has) return;
-  const G = new Map(games.map(g => [g.id, g])), R = PP.rows.filter(r => G.has(r[0])), have = Object.keys(STAT).filter(s => R.some(r => r[3] === s)); if (!have.includes(st.ps)) st.ps = have[0];
-  chips('pstats', have.map(s => [s, STAT[s][0]]), st.ps, v => { st.ps = v; plmore = 12 }, () => playerList(games));
-  const K = {}; if (KAL?.props && Date.now() - new Date(KAL.made) < 3 * 36e5) for (const [k, t, n, s, line, yes, no] of KAL.props) { if (s !== st.ps || yes == null || no == null || yes + no > 1.12) continue; const m = (yes + 1 - no) / 2, key = k + t + nameKey(n); if (!K[key] || Math.abs(m - .5) < Math.abs(K[key].m - .5)) K[key] = {line, yes, no, m} }
-  const f = nameKey(seek), L = R.filter(r => r[3] === st.ps && (!f || nameKey(PP.who[r[1]][0]).includes(f))).sort((a, b) => b[4] - a[4]), v = sp => PP.v[sp][st.ps], small = ['td', 'g', 'pt', 'as', 'tpm'].includes(st.ps), num = x => small ? x.toFixed(1) : st.ps.endsWith('yd') || st.ps === 'rcy' ? Math.round(x) : x.toFixed(1);
-  out('pllist').innerHTML = L.slice(0, plmore).map(r => { const g = G.get(r[0]), w = PP.who[r[1]], k = K[g.k + g.a + nameKey(w[0])], line = k ? k.line : ['td', 'g', 'pt', 'as'].includes(st.ps) ? .5 : Math.max(.5, Math.round(r[4]) - .5), q = moreThan(r[4], line, v(g.sp)), n = line + .5, what = `${n} or more`, gap = k ? q - k.m : 0;
-    const side = k && Math.abs(gap) >= .05 ? gap > 0 : null, big = r[7] || Math.abs(gap) >= .15;
-    return `<div class="bet"><div><h3>${esc(w[0])}</h3><div class="sm dim">${esc(r[2] ? g.hn : g.an)} ${r[2] ? 'vs' : 'at'} ${esc(r[2] ? g.an : g.hn)}, ${esc(when(g))}${w[2] ? `. <b class="hurt">${esc(w[2])}</b>` : ''}</div></div><div><div class="track"><i style="width:${q * 100}%"></i></div><div class="sm">${what}: we say ${pc(q)}.${k ? ` Kalshi sells yes at ${cents(k.yes)} and no at ${cents(k.no)}.` : ''}</div>${r[7] ? `<div class="sm dim">${esc(r[7])} is out, so his role could grow more than this shows.</div>` : side != null ? `<div class="sm dim">${big ? 'Big gap. Kalshi probably knows something we don’t, so check the news.' : `We lean ${side ? 'yes' : 'no'}, by ${Math.round(Math.abs(gap) * 100)} points.`}</div>` : ''}</div><div class="ev"><b class="gap">${num(r[4])}</b><div class="sm dim">avg ${r[5]}<br>last 5: ${r[6]}</div></div><span></span></div>` }).join('') || '<p style="padding:16px 0">No projections match. Try another name, day or sport.</p>';
-  $('plbtn').hidden = L.length <= plmore; const sp = R.find(r => r[3] === st.ps && G.has(r[0])), t = sp && PP.test[G.get(sp[0]).sp]?.[st.ps];
-  $('pltest').textContent = (t ? `Tested on ${t.n.toLocaleString()} past ${STAT[st.ps][1]} projections. When it gave something about ${Math.round(t.say * 100)}%, it happened ${Math.round(t.hit * 100)}% of the time. It missed by ${t.miss} on average, and a plain season average missed by ${t.avg}. ` : '') + `Updated ${ago(PP.made)}.`;
+  const G = new Map(games.map(g => [g.id, g])), R = PP.rows.filter(r => G.has(r[0])), have = Object.keys(STAT).filter(s => R.some(r => r[3] === s)), BP = bestProps(G); if (st.ps !== 'best' && !have.includes(st.ps)) st.ps = 'best';
+  chips('pstats', R.length ? [['best', 'Best bets'], ...have.map(s => [s, STAT[s][0]])] : [], st.ps, v => { st.ps = v; plmore = 12 }, () => playerList(games));
+  const f = nameKey(seek), hit = r => !f || nameKey(PP.who[r[1]][0]).includes(f), place = (r, g) => { const w = PP.who[r[1]]; return `${esc(r[2] ? g.hn : g.an)} ${r[2] ? 'vs' : 'at'} ${esc(r[2] ? g.an : g.hn)}, ${esc(when(g))}${w[2] ? `. <b class="hurt">${esc(w[2])}</b>` : ''}` };
+  let H, total;
+  if (st.ps === 'best' && !f) {
+    total = BP.length; H = BP.slice(0, plmore).map(x => `<div class="pp"><div><h3>${esc(PP.who[x.r[1]][0])}</h3><p class="ppw">${esc(what(x.r[3], x.line, x.side))}</p><div class="sm dim">${place(x.r, x.g)}</div></div><div class="need1"><b>${orBetter(x.q, true)}</b><span>or better</span></div><p class="sm ppx">${pc(x.own)} by our numbers, ${pc(x.m)} by Kalshi. Kalshi sells it at <b>${cents(x.c)}</b>, like ${sg(Math.round(kodds(x.c)))} after its fee.</p></div>`).join('');
+  } else {
+    const S = st.ps === 'best' ? null : st.ps, L = R.filter(r => (!S || r[3] === S) && hit(r)).sort((a, b) => S ? b[4] - a[4] : a[1] - b[1] || have.indexOf(a[3]) - have.indexOf(b[3])); total = L.length;
+    H = L.slice(0, plmore).map(r => { const g = G.get(r[0]), w = PP.who[r[1]], l = mainLine(r, g), F = fairChance(r, g, l), b = !!F.near, s = r[3], one = s === 'ftd', small = ['td', 'g', 'pt', 'as', 'tpm', 'stl', 'blk', 'ptd', 'sog'].includes(s), k = [r[0], r[1], s].join('|'), far = F.k && Math.abs(F.own - F.k.m) > .13;
+      return `<div class="pp"><div><h3>${esc(w[0])}</h3><div class="sm dim">${place(r, g)}</div><p class="sm">${one ? `Scores first ${pc(F.q)} of the time.` : `We expect <b>${small ? r[4].toFixed(['td', 'g', 'stl', 'blk'].includes(s) ? 2 : 1) : Math.round(r[4])}</b> ${STAT[s][1]}. Season average ${r[5]}, last five ${r[6]}.`}</p></div>
+<div class="two2"><div class="need1"><b>${orBetter(F.q, b)}</b><span>${esc(what(s, l, 0))}</span></div>${one ? '' : `<div class="need1"><b>${orBetter(1 - F.q, b)}</b><span>${esc(what(s, l, 1))}</span></div>`}</div>
+<div class="ppx">${F.k ? `<p class="sm dim">Kalshi has it at ${pc(F.k.m)}, we say ${pc(F.own)}.${far ? ' That is a big gap, so check the news before betting it.' : ''}</p>` : ''}${one ? '' : `<details data-p="${esc(k)}"${openP.has(k) ? ' open' : ''}><summary>Other lines</summary>${openP.has(k) ? ladder(r, g) : '<div></div>'}</details>`}</div></div>` }).join('');
+  }
+  out('pllist').innerHTML = H || `<p style="padding:16px 0">${st.ps === 'best' && !f ? (KAL ? 'No player bet looks underpriced for these games right now. Pick a stat to see the price each player needs.' : 'Kalshi prices have not loaded yet. Pick a stat to see the price each player needs.') : 'No players match. Try another name, day or sport.'}</p>`;
+  $('pllist').querySelectorAll('details').forEach(d => d.ontoggle = () => { const k = d.dataset.p; if (d.open) { openP.add(k); const [gid, pid, s] = k.split('|'), r = PP.rows.find(r => r[0] === gid && r[1] === +pid && r[3] === s); d.lastElementChild.outerHTML = ladder(r, G.get(gid)) } else openP.delete(k) });
+  $('plbtn').hidden = total <= plmore; const sr = R.find(r => r[3] === st.ps), t = sr && PP.test[G.get(sr[0]).sp]?.[st.ps], c = t?.cal?.find(c => Math.abs(c[1] - .75) < .05);
+  $('plhow').textContent = st.ps === 'best' && !f ? 'These are the Kalshi player prices that look too low. The big number is the worst price still worth taking at any sportsbook, so compare it with FanDuel. One bet per player.' : 'The big numbers are the worst price still worth taking on each side. If your sportsbook pays that or better, it is a good bet by our estimate.';
+  $('pltest').textContent = (t?.first ? 'The first touchdown odds were checked on two seasons of real play-by-play: players given about 19% scored first 19% of the time. ' : t ? `Tested on ${t.n.toLocaleString()} games from seasons the model never saw.${c ? ` When it said about ${Math.round(c[1] * 100)}%, it happened ${Math.round(c[2] * 100)}% of the time.` : ''} It missed by ${t.miss.toFixed(1)} on average, and a plain average missed by ${t.avg.toFixed(1)}. ` : 'Every player model was trained on past seasons and tested on games it never saw. ') + `Updated ${ago(PP.made)}.`;
   const D5 = (PP.log || []).filter(l => l[7] != null && Math.abs(l[5] - l[6]) >= .05), won = D5.filter(l => (l[5] > l[6]) === (l[7] === 1)).length, cost = D5.reduce((s, l) => s + (l[5] > l[6] ? l[6] : 1 - l[6]), 0) / (D5.length || 1);
-  $('pllog').textContent = D5.length ? `Real record against Kalshi: when we differed by 5 points or more, our side won ${won} of ${D5.length}. It needed ${pc(cost)} to break even before fees.` : 'Real record against Kalshi: nothing graded yet. Each one is logged before the game and graded after it.';
+  $('pllog').textContent = D5.length ? `Real record against Kalshi: when we differed by 5 points or more, our side won ${won} of ${D5.length}. It needed ${pc(cost)} to break even before fees.` : 'Real record against Kalshi: nothing graded yet. Each one is logged before the game and graded after it, so we will find out if these beat Kalshi.';
+}
+// ---- Alerts: while the page is open, say so when a live price turns good ----
+let known = null;
+function alerts() {
+  const b = $('bell'); b.setAttribute('aria-pressed', !!st.al); b.lastElementChild.textContent = st.al ? 'Alerts on' : 'Alerts'; b.setAttribute('aria-label', 'Alerts when a price turns good'); if (!st.al || !D) { known = null; return }
+  const G = new Map(live().map(g => [g.id, g])), L = [...liveBets.filter(b => b.ev > .005 && !lag(b) && !offLine(b)).map(b => ['L' + bare(b), `${label(D, b)}, ${sg(b.odds)} at DraftKings`, match(b.g), '#ten']), ...kal.filter(b => b.ev > .01 && !lag(b) && !oldKal(b)).map(b => ['K' + bare(b), `${label(D, b)}, ${cents(b.cents)} at Kalshi`, match(b.g), '#ten']), ...(PP?.rows ? bestProps(G).filter(x => x.ev > .06).map(x => ['P' + x.r[0] + x.r[1] + x.r[3] + x.line + x.side, `${PP.who[x.r[1]][0]}, ${what(x.r[3], x.line, x.side).toLowerCase()}, ${cents(x.c)} at Kalshi`, match(x.g), '#players']) : [])];
+  const now_ = new Set(L.map(x => x[0])), fresh = known ? L.filter(x => !known.has(x[0])) : []; known = known ? new Set([...known, ...now_]) : now_; if (!fresh.length) return;
+  $('toast').hidden = false; $('toastb').innerHTML = `<b>${fresh.length === 1 ? 'A price just turned good' : fresh.length + ' prices just turned good'}</b>${fresh.slice(0, 3).map(x => `<a href="${x[3]}">${esc(x[1])}<span class="sm">${esc(x[2])}</span></a>`).join('')}`;
+  try { if (window.Notification?.permission === 'granted') new Notification('Edge board', {body: fresh.slice(0, 3).map(x => x[1]).join('\n'), tag: 'edge'}) } catch (e) {}
 }
 const oursText = b => { const q = ours(b); return q == null ? '' : `Our projection gives it ${pc(q)}.` };
 const market = g => { const v = g.ml.filter(Boolean).map(o => { const i = o.map(x => 1 / dec(x)); return i[0] / i.reduce((a, b) => a + b, 0) }).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null };
@@ -319,7 +367,7 @@ function projections(games) {
     return `<div class="bet"><div><h3>${esc(g.an)} ${p.a}, ${esc(g.hn)} ${p.h}</h3><div class="sm dim">${esc(g.sp)}. ${esc(when(g))}${p.n ? ', neutral field' : ''}</div></div><div><div class="track"><i style="width:${a * 100}%"></i></div><div class="sm">${esc(t)} win ${pc(a)}.${m != null ? ` Sportsbooks say ${pc(m)}.` : ''}${p.d != null ? ` Draw ${pc(p.d)}.` : ''}</div>${(w => w.length ? `<div class="sm dim" style="margin-top:4px">${esc(w.join(' '))}</div>` : '')(who(g))}</div><div class="ev"><b class="gap">${Math.round(Math.abs(gap) * 100)}%</b><div class="sm dim">apart</div></div><span></span></div>` }).join('') || '<p style="padding:16px 0">No projections for these games. College football and soccer are left out for now, because they were not close enough to trust.</p>';
   $('pbtn').hidden = L.length <= pmore;
   const lg = (MD.log || []).filter(l => solid[l.sp]), n = (f, v) => lg.filter(l => l[f] === v).length, w = n('r', 1), l = n('r', -1), cw = n('c', 1), cl = n('c', -1);
-  $('ptest').textContent = 'Tested on this season’s past games, each projected only from earlier ones: ' + Object.entries(MD.test).filter(([s]) => solid[s]).map(([s, t]) => `${s} picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n} games and missed the margin by ${t.miss} on average${t.book ? `, against ${t.book} for DraftKings. Where it differed from DraftKings’ final spread by 2 points or more, it went ${t.ats[0]}-${t.ats[1]}` : ''}`).join('. ') + '. That is not a proven edge over the sportsbooks.';
+  $('ptest').textContent = 'Trained on past seasons and tested on games it never saw. ' + Object.entries(MD.test).filter(([s]) => solid[s]).map(([s, t]) => t.ll ? `${s}: as accurate as the closing odds or nearly so over ${t.n} matches (error score ${t.ll.toFixed(3)} against ${t.bookll.toFixed(3)})` : `${s}: picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n.toLocaleString()} games${t.ours ? `, missing the margin by ${t.ours.toFixed(1)} on average against ${t.book.toFixed(1)} for the closing line, and went ${t.ats[0]}-${t.ats[1]} when it disagreed by 2 points or more` : ''}`).join('. ') + '. That is close to the sportsbooks, but not a proven edge over them.';
   $('plog').textContent = w + l ? `Real record so far: ${w}-${l} on winners${cw + cl ? `, ${cw}-${cl} against the spread` : ''}. About 52.4% against the spread is break-even at -110.` : 'Real record: nothing graded yet. Each projection is logged before the game and graded after it.';
 }
 function rowHTML(b) {
@@ -544,6 +592,8 @@ document.addEventListener('click', e => {
   slip(); if (!b.isConnected) $('sbar').focus({preventScroll: true});
 });
 $('pbtn').onclick = () => { pmore += 12; projections(Games) };
+$('bell').onclick = () => { st.al = !st.al; save(); if (st.al) { try { if (window.Notification?.permission === 'default') Notification.requestPermission() } catch (e) {} $('toast').hidden = false; $('toastb').innerHTML = '<b>Alerts are on</b><span class="sm">Keep this page open. It checks every 2 minutes and tells you here when a live price turns good.</span>' } else $('toast').hidden = true; alerts() };
+$('toastx').onclick = () => { $('toast').hidden = true };
 $('mbtn').onclick = () => { mmore += 20; mine() };
 $('plbtn').onclick = () => { plmore += 12; playerList(Games) };
 $('plfind').oninput = e => { seek = e.target.value; plmore = 12; playerList(Games) };
@@ -551,7 +601,7 @@ $('kbtn').onclick = () => { kmore += 20; ten(Games) };
 $('sbar').onclick = () => { slipOpen = !slipOpen; if (D) slip() };
 Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }), ...['model', 'today', 'players', 'mine'].map(f => fetch(f + '.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null))]).then(([d, md, td, pl, me]) => {
   MD = md?.games && md.test ? md : null;
-  D = d; if (td?.up) news(td); PP = pl?.rows && pl.v ? pl : null; ME = me; mine(); prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
+  D = d; if (td?.up) news(td); PP = pl?.rows && pl.v ? pl : null; ME = me; mine(); alerts(); prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
   const up = live();
   $('cg').innerHTML = [...new Set(up.map(g => g.sp))].map(p => `<optgroup label="${esc(p)}">${up.filter(g => g.sp === p).sort((a, b) => a.k < b.k ? -1 : 1).map(g => `<option value="${D.games.indexOf(g)}">${esc(match(g))}, ${esc(when(g))}</option>`).join('')}</optgroup>`).join('');
   for (const k of ['ex', 'mo', 'stake']) { $(k).value = st[k]; $(k).oninput = e => { const v = parseFloat(e.target.value); if (v >= 0) { st[k] = v; save(); draw(); check() } } }

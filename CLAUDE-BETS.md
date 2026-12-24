@@ -8,3 +8,7 @@ claude-picks.json:
 - `notes[]`: `{d, text}`, newest first, up to 12. The lessons. Read them before picking.
 
 Useful data: `data.json` (every book's odds, expert counts), `model.json` (our score projections, `y` says who is out), `today.json` (injuries, trades, weather), `mine.json` (the record; `no` lists refused bets).
+
+Player props (allowed, NFL and NBA, whenever Kalshi lists them): `{id, m: "prop", who: "Full name", stat, side: 0 over or yes / 1 under or no, line, cents, conf, why}`. `cents` is Kalshi's price for that side from the live `kalshi.json` (`props` rows are [kickoff, away short name, player, stat, line, yes price, no price], in dollars), and it must still be within 1.5 cents when the site places it. Touchdowns: `td` with line 0.5. Stats use the names in `players.json` (`carries`, not `car`). `players.json` has our projection (`rows`: game id, player id, side, stat, projection, season average, last five) and `test` says how accurate each stat was. Before any prop, check the news on that player: a big gap from Kalshi nearly always means missing news. Skip questionable players. Props log their own record in `players.json` `log`.
+
+Closing prices: every settled game bet in `mine.json` gets `c.v`, the percent value it had against DraftKings' last price. In the Monday review look at this before wins and losses. Consistently negative means the picks are late or wrong, even in a winning week, so cut back or change the kind of bet.

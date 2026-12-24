@@ -68,6 +68,7 @@ def nfl_x(d, s):
     X['imp'] = np.log(d.imp.clip(8, 40)); X['sp'] = d.sp / 10; X['tot'] = np.log(d.tot); X['home'] = d.home; X['al'] = L(d['A_' + s], 1); X['alp'] = L(d['P_' + s].fillna(d['A_' + s] / 3), 1)
     X['mt'] = d.mt; X['mc'] = d.mc; X['wind'] = np.clip(d.wind - 8, 0, 14) / 10 * (1 - d.dome); X['dome'] = d.dome; X['qya'] = d.qya - 7
     for p in ('RB', 'TE', 'QB'): X[p] = (d.pos == p) * 1.
+    if s == 'td': q = (d.pos == 'QB') * 1.; X['qr'] = q * L(d.ryd_25, 3); X['qr2'] = q * L(d.ryd_8, 3); X['qtd'] = q * L(d.td_25, .05)  # quarterbacks who run score, pocket passers do not
     # how today's work splits among the players who are healthy, and whether he is now the lead back
     rb = d.pos.isin(['RB', 'FB']) * 1.; lead = rb * (d.csh >= d.rtop - 1e-9); X['cs'] = L(d.T_carries * d.csh / np.maximum(d.cav, .3)); X['ts'] = L(d.T_targets * d.tsh / np.maximum(d.tav, .3)); X['lead'] = lead; X['leadmc'] = lead * d.mc; X['rs'] = rb * d.csh / np.maximum(d.rav, .1); X['rslog'] = rb * L(d.csh / np.maximum(d.rav, .1), .05)
     X['ns'] = np.minimum(d.ns, 8) / 8; X['rbmc'] = X['RB'] * d.mc
@@ -137,7 +138,7 @@ def nba_x(d, s):
 NHL = ['sog', 'g', 'as', 'pt', 'ppg', 'toi']; HH = [4, 15, 50]
 def nhl_load(files):
     P = pd.concat([pd.read_csv(f, low_memory=False) for f in files]); P = P[(P.game_id.astype(int) // 10000 % 100).isin([2, 3])].copy()
-    P['toi'] = P.toi.astype(str).map(lambda s: int(s.split(':')[0]) + int(s.split(':')[1]) / 60 if ':' in s else 0); P = P.rename(columns=dict(team_abbrev='team', player_name='name'))
+    P['position'] = P.position.fillna('G'); P['toi'] = P.toi.astype(str).map(lambda s: int(s.split(':')[0]) + int(s.split(':')[1]) / 60 if ':' in s else 0); P = P.rename(columns=dict(team_abbrev='team', player_name='name'))
     T = P[['game_id', 'team']].drop_duplicates(); T = T.merge(T, on='game_id', suffixes=('', '_y')); T = T[T.team != T.team_y].rename(columns={'team_y': 'opp'}); P = P.merge(T, on=['game_id', 'team'])
     P['g'] = P.goals.fillna(0); P['as'] = P.assists.fillna(0); P['pt'] = P.g + P['as']; P['sog'] = P.shots_on_goal.fillna(0); P['ppg'] = P.power_play_goals.fillna(0); P['home'] = (P.home_away == 'home') * 1; P['season'] = P.season.astype(str).str[4:].astype(int); P['fut'] = 0
     return P[['player_id', 'name', 'position', 'season', 'game_date', 'game_id', 'team', 'opp', 'home', 'fut', 'shots_against', 'goals_against'] + NHL]

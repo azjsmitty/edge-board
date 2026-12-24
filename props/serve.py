@@ -2,24 +2,9 @@
 Uses the trained models in props-model.json, last season and this season from nflverse and sportsdataverse, and ESPN's rosters and injuries (today.json)."""
 import json, os, sys, time, urllib.request, unicodedata, re, datetime as dt, traceback, warnings; warnings.filterwarnings('ignore')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from common import *
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); TMP = os.environ.get('PROPS_TMP', '/tmp/props'); os.makedirs(TMP, exist_ok=True)
-S = 'https://github.com/sportsdataverse/sportsdataverse-data/releases/download/'; N = 'https://github.com/nflverse/nflverse-data/releases/download/'
-def read(f, d):
-    try: return json.load(open(os.path.join(ROOT, f)))
-    except Exception: return d
-def pull(u, name):
-    p = f'{TMP}/{name}'
-    if os.path.exists(p) and time.time() - os.path.getmtime(p) < 3000: return p
-    for i in range(3):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'edge-board'}), timeout=120) as r: b = r.read()
-            open(p, 'wb').write(b); return p
-        except Exception as e:
-            if i == 2: raise RuntimeError(f'{name}: {e}')
-            time.sleep(3)
+from fetch import *
 D, Q, X, M, OLD = read('data.json', {'games': []}), read('today.json', {}), read('stats.json', {'names': {}}), json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'props-model.json'))), read('players.json', {})
-GM = read('model.json', {'games': {}})['games']; NOW = pd.Timestamp.now(tz='UTC'); ts = lambda k: pd.Timestamp(k).tz_convert('UTC')
-key = lambda s: re.sub(r' (jr|sr|ii|iii|iv|v)$', '', re.sub(r'[^a-z ]', '', unicodedata.normalize('NFD', str(s)).lower().replace('-', ' '))).strip()
+GM = read('model.json', {'games': {}})['games']; NOW = pd.Timestamp.now(tz='UTC')
 names = X.get('names', {})
 def gone(sp, i, k):  # out means out, unless the game is days away and the listed return date comes first
     j = Q.get('inj', {}).get(sp, {}).get(str(i)); 
@@ -117,4 +102,26 @@ for sp, f in (('NFL', nfl), ('NBA', nba), ('NHL', nhl)):
         for r in rows[n0:]: who[str(r[1])] = OLD['who'].get(str(r[1]), ['?', ''])
         V[sp], test[sp] = OLD.get('v', {}).get(sp, {}), OLD.get('test', {}).get(sp, {})
     print(f'{sp}: {len(rows) - n0} projections in {time.time() - t0:.0f}s', {s: sum(1 for r in rows[n0:] if r[3] == s) for s in V.get(sp, {})})
-json.dump(dict(made=NOW.isoformat()[:19] + 'Z', who=who, rows=rows, v=V, test=test, log=OLD.get('log', []) if OLD.get('ver') == 2 else [], ver=2), open(os.path.join(ROOT, 'players.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+# Record of our numbers beside Kalshi's price, written before games start and graded from ESPN's box scores afterwards
+log = OLD.get('log', []) if OLD.get('ver') == 2 else []; BOX = X.get('games', {}); G = {g['id']: g for g in D['games']}
+at = {'pts': lambda p: p[3], 'reb': lambda p: p[4], 'ast': lambda p: p[5], 'tpm': lambda p: p[6], 'pra': lambda p: p[3] + p[4] + p[5]}; q_ = lambda p, i: p[i] if len(p) > i else 0
+at2 = {'pyd': lambda p: p[3], 'ptd': lambda p: p[4], 'cmp': lambda p: p[2], 'att': lambda p: p[1], 'carries': lambda p: q_(p, 8), 'ryd': lambda p: q_(p, 9), 'rec': lambda p: q_(p, 11), 'rcy': lambda p: q_(p, 12), 'td': lambda p: q_(p, 10) + q_(p, 13)}
+at3 = {'sog': lambda p: q_(p, 4), 'g': lambda p: p[2], 'as': lambda p: p[3], 'pt': lambda p: p[2] + p[3]}; BY = {'NBA': at, 'NFL': at2, 'NHL': at3}
+for l in log:
+    if l[7] is not None or l[3] not in BY.get(l[0], {}): continue
+    for b in BOX.get(l[0], {}).get('box', {}).values():
+        if b['d'] == l[1]:
+            for t in b['r']:
+                for p in t[1]:
+                    if p[0] == l[2]: l[7] = 1 if BY[l[0]][l[3]](p) > l[4] else 0
+try:
+    K = json.load(open(os.environ['KALSHI_FILE'])) if os.environ.get('KALSHI_FILE') else json.load(open(pull('https://raw.githubusercontent.com/azjsmitty/edge-board/live/kalshi.json', 'kalshi.json'))); best = {}; idx = {(G[r[0]]['k'], G[r[0]]['a'], key(who[str(r[1])][0]), r[3]): r for r in rows}; done = {(l[1], l[2], l[3]) for l in log}
+    for k, a, w, s, line, yes, no in K.get('props', []):
+        s = {'car': 'carries'}.get(s, s); r = idx.get((k, a, key(w), s))
+        if not r or yes is None or no is None or yes + no > 1.12 or s == 'ftd' or not 0 < (ts(k) - NOW).total_seconds() < 72000: continue
+        m = (yes + 1 - no) / 2; c = (k, r[1], s)
+        if c not in best or abs(m - .5) < abs(best[c][6] - .5): sp = G[r[0]]['sp']; best[c] = [sp, k[:10], r[1], s, line, round(float(over([r[4]], line, V[sp][s])[0]), 3), round(m, 3), None]
+    new = [l for l in best.values() if (l[1], l[2], l[3]) not in done]; log += new; print(len(K.get('props', [])), 'Kalshi player prices,', len(new), 'logged,', sum(1 for l in log if l[7] is not None), 'graded')
+except Exception as e: print('Kalshi player prices:', e)
+log = [l for l in log if l[7] is not None or (NOW - pd.Timestamp(l[1], tz='UTC')).days < 8][-4000:]
+json.dump(dict(made=NOW.isoformat()[:19] + 'Z', who=who, rows=rows, v=V, test=test, log=log, ver=2), open(os.path.join(ROOT, 'players.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
