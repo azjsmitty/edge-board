@@ -25,6 +25,7 @@ async function markets(series) {
 }
 // What a side costs right now, or null when nobody is selling or buyers and sellers are too far apart to trust
 const ask = (m, yes) => { const a = +(yes ? m.yes_ask_dollars : m.no_ask_dollars), b = +(yes ? m.yes_bid_dollars : m.no_bid_dollars); return a > .02 && a < .98 && b > 0 && a - b <= .05001 ? Math.round(a * 1e4) / 1e4 : null };
+const codeOf = new Map();
 const D = JSON.parse(readFileSync('data.json', 'utf8')), out = {made: new Date(NOW).toISOString(), games: []};
 for (const sp of new Set(D.games.map(g => g.sp))) {
   const S = SERIES[sp], G = D.games.filter(g => g.sp === sp && new Date(g.k) > NOW); if (!S || !G.length) continue;
@@ -37,7 +38,7 @@ for (const sp of new Set(D.games.map(g => g.sp))) {
       const A = is(sp, g.an, T[0].yes_sub_title) && is(sp, g.hn, T[1].yes_sub_title) ? T[0] : T[1], H = A === T[0] ? T[1] : T[0];
       const best = (x, y) => tie ? ask(x, true) : [ask(x, true), ask(y, false)].filter(v => v != null).sort()[0] ?? null; // without ties, buying one team is the same as selling the other
       const e = {sp, k: g.k, a: g.an, h: g.hn, ml: [best(A, H), best(H, A), ...(tie ? [ask(tie, true)] : [])], spread: [], total: [], A: A.yes_sub_title, H: H.yes_sub_title};
-      codes.set(k.split('-')[1], [g, e]); out.games.push(e);
+      codes.set(k.split('-')[1], [g, e]); codeOf.set(k.split('-')[1], e); out.games.push(e);
     }
     const mid = (g, m) => { const v = g[m].filter(Boolean).map(o => o[0]).sort((a, b) => a - b); return v[v.length >> 1] };
     if (codes.size) for (const kind of ['SPREAD', 'TOTAL']) try {
@@ -52,6 +53,19 @@ for (const sp of new Set(D.games.map(g => g.sp))) {
     console.log(`${sp}: ${codes.size} of ${G.length} games on Kalshi`);
   } catch (x) { console.error(`${sp}: ${x.message}`) }
 }
+// Player bets, when Kalshi lists them: [player, stat, line, over price, under price] for games on the board
+const PROPS = {NBA: {PTS: 'pts', REB: 'reb', AST: 'ast', '3PT': 'tpm'}, NFL: {PASSYDS: 'pyd', RSHYDS: 'ryd', RECYDS: 'rcy', REC: 'rec', ANYTD: 'td'}, NHL: {GOAL: 'g', PTS: 'pt', AST: 'as', SOG: 'sog'}};
+out.props = []; out.miss = [];
+for (const sp of Object.keys(PROPS)) if (out.games.some(e => e.sp === sp)) for (const [s, stat] of Object.entries(PROPS[sp])) try {
+  const M = await markets(SERIES[sp] + s); let n = 0;
+  for (const m of M) {
+    const e = codeOf.get(m.event_ticker.split('-')[1]), yes = ask(m, true), no = ask(m, false); if (!e || yes == null && no == null) continue;
+    const who = (m.yes_sub_title || m.title).split(':')[0].replace(/ (to|scores|records).*$/i, '').trim(), line = m.floor_strike > 0 ? m.floor_strike : +(m.title.match(/([\d.]+)\+/)?.[1] || (stat === 'td' || stat === 'g' ? 1 : NaN)) - .5;
+    if (!who || !Number.isFinite(line)) { if (out.miss.length < 6) out.miss.push([m.ticker, m.title, m.yes_sub_title, m.floor_strike]); continue }
+    out.props.push([e.k, e.a, who, stat, line, yes, no]); if (++n === 1) out.miss.push([m.ticker, m.title, m.yes_sub_title, m.floor_strike, m.strike_type]);
+  }
+  console.log(`${sp} ${s}: ${M.length} markets, ${n} used`); if (!M.length) out.miss.push([SERIES[sp] + s, 'empty']);
+} catch (x) { out.miss.push([sp + s, x.message]) }
 for (const e of out.games) { delete e.A; delete e.H; e.spread.sort((a, b) => a[0] - b[0]); e.total.sort((a, b) => a[0] - b[0]) }
 if (!out.games.length) { console.error('No Kalshi prices matched, so the old file stays.'); process.exit(1) }
 writeFileSync('kalshi.json', JSON.stringify(out));
