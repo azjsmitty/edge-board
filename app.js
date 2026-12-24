@@ -216,12 +216,15 @@ const lineText = (g, m, o, s) => m === 'ml' ? sg(o[s]) : m === 'total' ? '' + o[
 const hurt = b => b.m === 'prop' && (D.inj || []).find(x => x.sp === b.g.sp && x.n === b.prop.n && x.d === b.g.k.slice(0, 10));
 // Reasons to be careful with a price that looks good
 // Real prices rarely sit this far from the live market. It nearly always means the DraftKings price from ESPN is behind, so it is shown as a warning and never ranked.
-const lag = b => (b.live || b.kal) && b.ev > .03;
+// Kalshi prices over 20 minutes old cannot be called good against live chances either.
+const oldKal = b => b.kal && b.vs && b.ev > 0 && Date.now() - new Date(KAL.made) > 12e5;
+const lag = b => (b.live || b.kal) && b.ev > .03 || oldKal(b);
 function care(b) {
   const h = hurt(b), t = [];
   if (h) t.push(`${b.prop.n} is listed as ${h.s}.`);
   const mv = !b.live && !b.kal && b.m !== 'prop' && b.side < 2 && moved(b.g, b.m); if (mv) t.push(`DraftKings has moved from ${lineText(b.g, b.m, mv.was, b.side)} to ${lineText(b.g, b.m, mv.now, b.side)} since these odds loaded, so recheck this price.`);
-  if (lag(b) && b.kal) t.push(`That is a much better price than ${b.vs ? 'Polymarket' : 'the sportsbooks'} would suggest, so one of them is probably out of date. It is only good at ${kmax(b)}¢ or lower in your app.`);
+  if (oldKal(b) && b.ev <= .03) t.push(`This Kalshi price is from ${kalFrom()}, too old to trust against live chances. It is only good at ${kmax(b)}¢ or lower in your app.`);
+  else if (lag(b) && b.kal) t.push(`That is a much better price than ${b.vs ? 'Polymarket' : 'the sportsbooks'} would suggest, so one of them is probably out of date. It is only good at ${kmax(b)}¢ or lower in your app.`);
   else if (lag(b)) t.push(`Live traders give it ${pc(b.q)}, which does not fit that price. ESPN is probably showing an old DraftKings price, or there is late news. It is only good if your app still beats ${sg(b.even)}.`);
   if (beat2(b)?.bad) t.push('Live chances have moved, so the price shown here is no longer good enough.');
   if (offLine(b)) t.push('This line is far from every other book. That usually means late news or an out-of-date price.');
