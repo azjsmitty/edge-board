@@ -31,7 +31,7 @@ def run(w):
     g.locator('.parts:visible .lk').first.click(); ck(f'{w} explained', 'says' in g.inner_text('#dlg') and clean(g.inner_text('#dlg'))); shot('info')
     g.locator('#dlg [data-took]').click(); g.fill('#to', '-115') if 'Odds' in g.inner_text('#tol') else g.fill('#to', '48'); g.locator('#tform .main').click(); ck(f'{w} half saved', g.evaluate("JSON.parse(localStorage.getItem('edge-bets'))[0].m") == 'x', g.inner_text('#tmsg') if g.locator('#tmsg').count() else '')
     nav('my'); ck(f'{w} half in my bets', g.locator('#myopen .mb').count() == 1 and clean(g.inner_text('#my')))
-    q = g.context.new_page(); q.route('**/*', rt); q.clock.install(time=t0); q.goto('http://localhost:8331/#more'); q.wait_for_timeout(600); q.clock.run_for(3000); q.wait_for_timeout(300); q.clock.run_for(500); ck(f'{w} straight to a page', q.evaluate('cur') == 'more', q.evaluate('cur')); q.close()
+    q = g.context.new_page(); q.route('**/*', rt); q.clock.install(time=t0); q.goto('http://localhost:8331/#more'); q.wait_for_timeout(600); q.clock.run_for(3000); q.wait_for_timeout(300); q.clock.run_for(500); ck(f'{w} straight to a page', q.evaluate('cur') == 'more', q.evaluate('cur')); q.close(); g.bring_to_front()
     # alerts
     g.click('#bell'); g.wait_for_timeout(500); t = g.inner_text('#dlg'); ck(f'{w} alerts box', 'On your phone' in t and clean(t) and ('Turn on phone alerts' in t or 'can’t receive' in t or 'blocked' in t), t); shot('alerts')
     g.click('#alhere'); g.wait_for_timeout(300); ck(f'{w} page alerts on', 'On.' in g.inner_text('#alhere')); g.click('#alhere'); g.wait_for_timeout(200); g.click('#dlg [data-shut]')
@@ -44,7 +44,7 @@ def run(w):
     for _ in range(12):  # the result arrives with the next 2-minute check, sooner or later depending on the machine
         g.clock.run_for(125000); g.wait_for_timeout(500)
         if g.evaluate("JSON.parse(localStorage.getItem('edge-bets')).some(b=>b.f&&b.r)"): break
-    nav('my'); g.wait_for_timeout(200); ck(f'{w} future settles from Kalshi', 'NBA champion' in g.inner_text('#mydone') and '+$' in g.inner_text('#mydone'), g.inner_text('#my')[:400]); g.locator('#mydone [data-set]').first.click(); g.locator('#mydone [data-set]').first.click()
+    nav('my'); g.wait_for_timeout(200); ck(f'{w} future settles from Kalshi', 'NBA champion' in g.inner_text('#mydone') and '+$' in g.inner_text('#mydone'), g.evaluate("JSON.stringify([document.hidden,busy,Date.now()-checked,kalAt,settling,KALS,MY.map(b=>[b.p,b.f,b.gid,b.x,b.r,b.k])])")[:900]); g.locator('#mydone [data-set]').first.click(); g.locator('#mydone [data-set]').first.click()
     nav('ten'); ck(f'{w} top 10 clean', clean(g.inner_text('#ten')) and g.locator('#tenlist .pick').count() == 10); shot('ten'); wide()
     nav('players'); ck(f'{w} props clean', clean(g.inner_text('#players')) and 'DraftKings' in g.inner_text('#players')); shot('props'); wide()
     # a same-game parlay
