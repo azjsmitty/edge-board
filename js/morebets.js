@@ -86,8 +86,8 @@ function rowBet(e, r, side) {
     };
   return b;
 }
-// Good only when a second source backs it up, the sources are close to each other, and it is not a long shot
-const moreGood = b => b.n > 1 && b.ev >= bar(b) && b.far <= 0.08 && b.q >= 0.1 && b.q <= 0.9;
+// Good only when a second source backs it up, the sources are close to each other (closer still for long shots), and it is not a real long shot
+const moreGood = b => b.n > 1 && b.ev >= bar(b) && b.far <= Math.min(0.08, b.q / 4) && b.q >= 0.1 && b.q <= 0.9;
 const goodMore = () =>
   moreOk()
     ? MORE.ev

@@ -30,6 +30,7 @@ def run(w):
     g.locator('.parts:visible .lk').first.click(); ck(f'{w} explained', 'says' in g.inner_text('#dlg') and clean(g.inner_text('#dlg'))); shot('info')
     g.locator('#dlg [data-took]').click(); g.fill('#to', '-115') if 'Odds' in g.inner_text('#tol') else g.fill('#to', '48'); g.locator('#tform .main').click(); ck(f'{w} half saved', g.evaluate("JSON.parse(localStorage.getItem('edge-bets'))[0].m") == 'x', g.inner_text('#tmsg') if g.locator('#tmsg').count() else '')
     nav('my'); ck(f'{w} half in my bets', g.locator('#myopen .mb').count() == 1 and clean(g.inner_text('#my')))
+    q = g.context.new_page(); q.route('**/*', rt); q.clock.install(time=t0); q.goto('http://localhost:8331/#more'); q.wait_for_timeout(600); q.clock.run_for(3000); q.wait_for_timeout(300); q.clock.run_for(500); ck(f'{w} straight to a page', q.evaluate('cur') == 'more', q.evaluate('cur')); q.close()
     # alerts
     g.click('#bell'); g.wait_for_timeout(500); t = g.inner_text('#dlg'); ck(f'{w} alerts box', 'On your phone' in t and clean(t) and ('Turn on phone alerts' in t or 'can’t receive' in t or 'blocked' in t), t); shot('alerts')
     g.click('#alhere'); g.wait_for_timeout(300); ck(f'{w} page alerts on', 'On.' in g.inner_text('#alhere')); g.click('#alhere'); g.wait_for_timeout(200); g.click('#dlg [data-shut]')

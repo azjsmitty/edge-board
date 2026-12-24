@@ -58,6 +58,7 @@ document.addEventListener('click', e => {
   e.preventDefault();
   let id = a.getAttribute('href').slice(1);
   const v = a.dataset.v;
+  wanted = '';
   if (a.dataset.who) {
     st.who = a.dataset.who;
     save();
@@ -106,6 +107,12 @@ function later(jobs) {
       }
     };
   setTimeout(go);
+}
+function arrive() {
+  if (!wanted || !TAB[wanted] || cur === wanted) return void (wanted = '');
+  if ($(wanted).hidden) return;
+  show(wanted);
+  wanted = '';
 }
 function draw() {
   if (st.tab === 'pop' && !experts()) st.tab = 'value';
@@ -163,6 +170,7 @@ function draw() {
     () => playerList(games),
     moreSports,
     futures,
+    arrive,
     hands,
     back,
   ]);
@@ -170,6 +178,8 @@ function draw() {
 try {
   MY = JSON.parse(localStorage.getItem('edge-bets') || '[]').filter(okBet);
 } catch (e) {}
+// A link straight to a page whose prices are still loading: remember it, and go there once they arrive
+let wanted = location.hash.slice(1);
 show(location.hash.slice(1) || 'games');
 
 // Start: load everything, draw, then check the live feeds every 2 minutes
