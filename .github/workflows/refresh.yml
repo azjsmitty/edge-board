@@ -4,7 +4,7 @@ on:
     - cron: '47 14 * * *' # a backup for the morning refresh. The clock is kalshi.yml, and due.mjs stops a second run
   push:
     branches: [main]
-    paths: [extras.json, claude-picks.json, wake.txt, index.html, js/**, teams.js, engine.js, '*.mjs', props/**, tests/**, '!kalshi.mjs', '!more.mjs', '!cities.mjs', '!due.mjs', .github/workflows/refresh.yml] # goes live without spending odds credits
+    paths: [extras.json, claude-picks.json, wake.txt, index.html, js/**, teams.js, engine.js, '*.mjs', props/**, tests/**, '!kalshi.mjs', '!more.mjs', '!cities.mjs', '!push.mjs', '!webpush.mjs', sw.js, manifest.webmanifest, icons/**, '!due.mjs', .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -38,15 +38,15 @@ jobs:
       - id: what
         run: |
           B="${{ github.event.before }}"; git cat-file -e "$B" 2>/dev/null || B=HEAD~1
-          if git diff --name-only "$B" HEAD | grep -qE '^(index\.html|js/|teams\.js|engine\.js|settle\.mjs|tests/|\.github/workflows/refresh\.yml)'; then echo changed=1 >> "$GITHUB_OUTPUT"; fi
+          if git diff --name-only "$B" HEAD | grep -qE '^(index\.html|js/|teams\.js|engine\.js|sw\.js|manifest|settle\.mjs|tests/|\.github/workflows/refresh\.yml)'; then echo changed=1 >> "$GITHUB_OUTPUT"; fi
       - if: steps.what.outputs.changed
-        run: node tests/settle.mjs && pip install -q playwright && python3 -m playwright install --with-deps chromium webkit > /dev/null
+        run: node tests/settle.mjs && node tests/push.mjs && pip install -q playwright && python3 -m playwright install --with-deps chromium webkit > /dev/null
       - if: steps.what.outputs.changed
         run: BROWSER=webkit WIDTHS=390 python3 tests/page.py
       - if: steps.what.outputs.changed
-        run: BROWSER=webkit python3 tests/bets.py
+        run: BROWSER=webkit python3 tests/bets.py && BROWSER=webkit WIDTHS=390 python3 tests/more.py
       - if: steps.what.outputs.changed
-        run: WIDTHS=320,820,1280 python3 tests/page.py && python3 tests/bets.py
+        run: WIDTHS=320,820,1280 python3 tests/page.py && python3 tests/bets.py && python3 tests/more.py
   refresh:
     needs: [due, tests]
     if: ${{ !cancelled() && needs.due.result == 'success' && needs.due.outputs.mode != 'skip' }}
@@ -118,10 +118,10 @@ jobs:
       - name: Pick the page version # the newest one that passed the tests
         run: |
           if [ "${{ needs.tests.outputs.changed }}" = "1" ] && [ "${{ needs.tests.result }}" = "success" ]; then git tag -f page-ok ${{ github.sha }} && git push -qf origin page-ok; fi
-          if git fetch -q --depth 1 origin tag page-ok; then git checkout -q page-ok -- index.html js teams.js engine.js; fi
+          if git fetch -q --depth 1 origin tag page-ok; then git checkout -q page-ok -- index.html js teams.js engine.js; for f in sw.js manifest.webmanifest icons; do git checkout -q page-ok -- $f 2>/dev/null || true; done; fi
       - name: Build the site # the version tag stops browsers from mixing old and new files
         run: |
-          mkdir site && cp -r index.html js teams.js engine.js data.json site/
+          mkdir site && cp -r index.html js teams.js engine.js sw.js manifest.webmanifest icons data.json site/
           for f in lines model players today mine board health; do [ -f $f.json ] && cp $f.json site/; done
           sed -i -E "s#src=\"([a-z/]+\.js)\"#src=\"\1?v=${GITHUB_SHA::8}\"#" site/index.html
           grep -c "js?v=" site/index.html

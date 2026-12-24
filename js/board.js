@@ -470,16 +470,62 @@ function kalProps() {
   return KX;
 }
 const kalFor = (r, g) => kalProps().get([g.k, g.a, nameKey(PP.who[r[1]][0]), r[3]].join('|')) || [];
+// Everything the page knows beyond the main odds: DraftKings' player prices, halves, quarters, other sports and futures (more.mjs, every 10 minutes)
+let MORE = null;
+const moreOk = () => !!MORE && Date.now() - new Date(MORE.made) < 3 * 36e5;
+let DKP = null;
+let DKPfor = null;
+function dkFor(r) {
+  // DraftKings' prices for one player and stat: [{line, o, u, q}], q being the chance of the over without the margin
+  if (!moreOk()) return [];
+  if (DKPfor !== MORE.made) {
+    DKP = new Map();
+    DKPfor = MORE.made;
+    for (const [gid, pid, s, line, o, u] of MORE.dk) {
+      const k = gid + '|' + pid + '|' + s;
+      if (!DKP.has(k)) DKP.set(k, []);
+      DKP.get(k).push({ line, o, u, q: u == null ? null : fair2(o, u) });
+    }
+    for (const L of DKP.values()) L.sort((a, b) => a.line - b.line);
+  }
+  return DKP.get([r[0], r[1], r[3]].join('|')) || [];
+}
+const fair2 = (a, b) => {
+  let lo = 1,
+    hi = 5;
+  const p = 1 / dec(a),
+    q = 1 / dec(b);
+  if (p + q <= 1) return p / (p + q);
+  for (let i = 0; i < 30; i++) {
+    const k = (lo + hi) / 2;
+    p ** k + q ** k > 1 ? (lo = k) : (hi = k);
+  }
+  return p ** lo;
+};
+// What the markets say about one player and stat, line by line: Kalshi's middle price, DraftKings' without its margin, or the two averaged
+function marketFor(r, g) {
+  const by = new Map();
+  for (const k of kalFor(r, g)) by.set(k.line, { line: k.line, km: k.m, m: k.m });
+  for (const d of dkFor(r))
+    if (d.q != null) {
+      const e = by.get(d.line);
+      by.set(
+        d.line,
+        e ? { ...e, dq: d.q, m: unlogit((logit(mid01(e.km)) + logit(mid01(d.q))) / 2) } : { line: d.line, dq: d.q, m: d.q },
+      );
+    }
+  return [...by.values()].sort((a, b) => a.line - b.line);
+}
 const rawChance = (r, sp, line) => (r[3] === 'ftd' ? r[4] : moreThan(r[4], line, PP.v[sp][r[3]] || 1.05));
 // How much of our own number goes into a prop's win chance. The rest is Kalshi's price. On 86,981 Kalshi prices from this fall
 // (research/blend.py) ours helped a little in the NBA and not at all in the NFL. An even mix lost 10% on NFL bets.
 // Hockey and first touchdowns are not tested yet, so they get a small share.
 const OURS = { NBA: 0.3, NFL: 0 };
 const ourShare = (sp, s) => (s === 'ftd' ? 0.2 : (OURS[sp] ?? 0.2));
-// Our best estimate: mostly Kalshi's price for the nearest line. Without a Kalshi price it is ours alone.
+// Our best estimate: mostly the market's price for the nearest line. Without one it is ours alone.
 function fairChance(r, g, line) {
   const q = mid01(rawChance(r, g.sp, line)),
-    K = kalFor(r, g);
+    K = marketFor(r, g);
   if (!K.length) return { q, own: q };
   const k = K.reduce((a, b) => (Math.abs(b.line - line) < Math.abs(a.line - line) ? b : a)),
     d = logit(mid01(k.m)) - logit(mid01(rawChance(r, g.sp, k.line)));
@@ -505,7 +551,7 @@ const step = (s, mu) =>
   ] || 1;
 function mainLine(r, g) {
   const s = r[3],
-    K = kalFor(r, g);
+    K = marketFor(r, g);
   if (YN.has(s) && s !== 'ptd') return 0.5;
   if (K.length) return K.reduce((a, b) => (Math.abs(b.m - 0.5) < Math.abs(a.m - 0.5) ? b : a)).line;
   let l = Math.max(0.5, Math.floor(r[4]) + 0.5);
@@ -535,21 +581,37 @@ const what = (s, line, side) =>
           : `${side ? 'Under' : 'Over'} ${line} ${STAT[s][1]}`;
 const cautious = (r, g) => !!PP.who[r[1]][2] || INJ[g.sp]?.[nameKey(PP.who[r[1]][0])] === 'Questionable';
 function bestProps(G) {
-  // The Kalshi player prices closest to paying off, both sides. Few are good, since Kalshi is hard to beat. The rest say what price to look for elsewhere.
+  // The Kalshi and DraftKings player prices closest to paying off, both sides. Few are good, since Kalshi is hard to beat. The rest say what price to look for elsewhere.
   const out_ = [];
   for (const r of PP.rows) {
     const g = G.get(r[0]);
     if (!g || cautious(r, g)) continue;
-    for (const k of kalFor(r, g)) {
+    const KF = new Map(kalFor(r, g).map(k => [k.line, k])),
+      DF = new Map(dkFor(r).map(d => [d.line, d]));
+    for (const k of marketFor(r, g)) {
       const own = mid01(rawChance(r, g.sp, k.line)),
-        f = fairChance(r, g, k.line).q;
+        f = fairChance(r, g, k.line).q,
+        ka = KF.get(k.line),
+        da = DF.get(k.line);
       if (Math.abs(own - k.m) > 0.1 || Math.abs(logit(own) - logit(mid01(k.m))) > 0.5) continue; // further apart than that and we are nearly always missing news
       for (const side of r[3] === 'ftd' ? [0] : [0, 1]) {
-        const c = side ? k.no : k.yes,
-          q = side ? 1 - f : f,
-          ev = q / kfee(c) - 1;
-        if (c < 0.25 || c > 0.75 || ev < -0.05) continue;
-        out_.push({ r, g, side, line: k.line, c, q, own: side ? 1 - own : own, m: side ? 1 - k.m : k.m, ev });
+        const q = side ? 1 - f : f,
+          x = {
+            r,
+            g,
+            side,
+            line: k.line,
+            q,
+            own: side ? 1 - own : own,
+            m: side ? 1 - k.m : k.m,
+            km: k.km == null ? null : side ? 1 - k.km : k.km,
+            dq: k.dq == null ? null : side ? 1 - k.dq : k.dq,
+          };
+        if (q < 0.24 || q > 0.76) continue;
+        const c = ka && (side ? ka.no : ka.yes),
+          o = da && (side ? da.u : da.o);
+        if (c && q / kfee(c) - 1 >= -0.05) out_.push({ ...x, c, ev: q / kfee(c) - 1 });
+        if (o && q * dec(o) - 1 >= -0.05) out_.push({ ...x, o, ev: q * dec(o) - 1 });
       }
     }
   }
@@ -566,14 +628,14 @@ const propBet = x => ({
   prop: { n: PP.who[x.r[1]][0], k: x.r[3] },
   side: x.side,
   line: x.line,
-  cents: x.c,
-  odds: kodds(x.c),
+  cents: x.o ? null : x.c,
+  odds: x.o || kodds(x.c),
   q: x.q,
   win: x.q,
   lose: 1 - x.q,
   push: 0,
   ev: x.ev,
-  book: -1,
+  book: x.o ? D.books.indexOf('DraftKings') : -1,
   n: 9,
 });
 const propPicks = games => (PP?.rows ? bestProps(new Map(games.map(g => [g.id, g]))).map(propBet) : []);
@@ -634,9 +696,13 @@ const steady = b => !offLine(b) && !moved(b.g, b.m) && !beat2(b)?.bad;
 const isGood = b => b.ev >= bar(b) && steady(b);
 const goodFor = B => rankEV(B.filter(isGood));
 const kalGood = g => rankEV(kal.filter(b => b.g === g && b.ev >= bar(b) && !lag(b) && !oldKal(b)))[0];
+// Is this price Kalshi's, in cents?
+const inCents = b => !!b.kal || (!!b.kp && b.cents != null);
 const longName = b =>
-  b.kp || b.prop
-    ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}`
-    : b.m === 'total'
-      ? `${cap(short(b))}`
-      : label(D, b);
+  b.txt
+    ? b.txt
+    : b.kp || b.prop
+      ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}`
+      : b.m === 'total'
+        ? `${cap(short(b))}`
+        : label(D, b);

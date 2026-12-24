@@ -5,6 +5,7 @@
 <meta property="og:title" content="Edge board"><meta property="og:description" content="Every game with the best price across sportsbooks, the top 10 bets of the day, and player props.">
 <meta name="theme-color" content="#ffffff"><meta name="color-scheme" content="light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b6b3a'/%3E%3Cpath d='M9 8h14M9 16h10M9 24h14M9 8v16' stroke='%23fff' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/180.png"><meta name="apple-mobile-web-app-title" content="Edge board">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700;800&display=swap">
 <style>
@@ -98,6 +99,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 .lad{max-width:520px}.lad th,.lad td{text-align:right;padding:8px;border-top:1px solid var(--line)}.lad th{font-size:14px;color:var(--dim);font-weight:600;border:0}.lad td:first-child,.lad th:first-child{text-align:left}
 #pstats{margin-top:12px;margin-bottom:6px}#pstats button{min-height:40px;padding:0 14px;font-size:15px}
 
+a.btn.main{background:var(--green);border-color:var(--green);color:#fff}.steps{list-style:decimal;padding-left:22px;margin:8px 0}.steps li{padding:4px 0}
+/* Halves, quarters, other sports, futures */
+.parts h4,.me h4{margin:16px 0 0;font-size:16px;font-weight:700}.parts .row{margin:4px -16px 0}.parts .row button{min-height:40px;padding:0 12px;font-size:15px}
+.mt th:first-child{white-space:normal;line-height:1.25;width:50%}.mt td small{display:block;color:var(--dim);font-size:14px;line-height:1.2}.mt tr>:last-child{font-weight:600}.mt thead tr>:last-child{font-weight:600}.mt .gd{background:var(--good)}
+.lk{border:0;background:none;padding:0;min-height:40px;width:100%;text-align:left;font-weight:600;border-radius:0}.me{padding:16px 0 8px;border-top:1px solid var(--line)}.me h3{font-size:19px}
 #warn{background:#fff4d6;border:1px solid #c98a00;border-radius:6px;padding:10px 14px;margin:4px 0 14px;font-size:15px}#feeds li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}#feeds li span:last-child{text-align:right;color:var(--dim)}#feeds .bad{color:var(--red)!important;font-weight:600}
 .wk td small{display:block;color:var(--dim)}
 /* Buttons on a bet, the pop-up form, today's sheet and price dots */
@@ -131,6 +137,7 @@ body.wait main{opacity:.55}
 @media(min-width:700px){.mtop{grid-template-columns:repeat(4,minmax(0,1fr))}:root{--c:88px}.gg{gap:7px 8px}.tm{font-size:19px;gap:12px}.cell{min-height:44px}#balls{gap:6px}.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}.two2{grid-column:auto;margin:0;gap:28px;display:flex}.two2 .need1{text-align:right;min-width:104px;max-width:130px}.wide{width:auto}
 .form{grid-template-columns:repeat(4,minmax(0,1fr))}.bet{grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 88px 44px;gap:8px 20px}.bet>:nth-child(2){grid-column:auto;order:0}.pick{grid-template-columns:44px minmax(0,1fr) auto;padding:18px 0}.rk{font-size:36px}}
 @media(min-width:1000px){
+.parts .row{margin:4px 0 0;flex-wrap:wrap}
 :root{--c:84px}#bar{border-bottom:1px solid var(--edge)}#bar .in{padding:12px 32px;gap:20px}#bar h1{margin-right:14px;font-size:30px}#pulse{margin-left:auto;font-size:15px}
 nav{position:static;display:flex;gap:4px;border:0;padding:0}nav a{height:44px;flex-direction:row;padding:0 16px;border:0;border-radius:6px;font-size:17px;color:var(--ink);font-weight:600}nav svg{display:none}nav a[aria-current]{background:var(--green);color:#fff;font-weight:700}nav a:focus-visible{outline-offset:2px}
 #shell{grid-template-columns:196px minmax(0,1fr);padding:0;align-items:stretch;align-content:stretch;grid-template-rows:auto 1fr;min-height:70vh}#rail{grid-area:1/1/3/2;background:var(--soft);padding:20px 12px 40px}#rail h2{display:block;font:700 16px/1.3 Barlow,Arial,sans-serif;margin:0 12px 6px}
@@ -169,6 +176,10 @@ body[data-v=games] #shell{grid-template-columns:196px minmax(0,1fr) 420px}body[d
 
 <section id="games"><div id="scores"></div><div id="sheet" hidden></div><div class="gtools"><p class="sm dim" id="live"></p><input id="find" type="search" placeholder="Find a team" aria-label="Find a team"></div><div id="board"><p style="padding:20px 0">Loading odds.</p></div><button type="button" id="gbtn" class="wide" hidden>Show more games</button></section>
 
+<section id="more" hidden><h2>More bets</h2><p class="lead dim">Other sports, plus the best halves, quarters and team totals. Every half and quarter for a game is under that game on the Games page.</p><div id="mgood"></div><h3 class="grp">Other sports</h3><div class="row" id="msports"></div><div id="mlist"></div><button type="button" id="mmore" class="wide" hidden>Show more</button></section>
+
+<section id="fut" hidden><h2>Futures</h2><p class="lead dim">Who wins the title, the conference and the big awards. Your money is tied up until it is decided.</p><div class="row" id="fsports"></div><div id="flist"></div></section>
+
 <section id="ten"><div class="row" id="who" aria-label="Sportsbook" style="margin-bottom:14px"></div><div class="hd"><h2 id="tenhead">Top 10 bets of the day</h2><button type="button" id="tenshare" data-share="ten" hidden>Share</button></div><details id="tenhow"><summary>How these are ranked</summary><p class="dim" id="tenlead" style="max-width:70ch;margin-bottom:10px"></p></details><ol id="tenlist"></ol>
 <div id="fanprops" hidden><h3 class="grp">Player props to look for in FanDuel</h3><p class="sm dim" style="max-width:70ch;margin-bottom:10px">FanDuel’s prop prices aren’t free to load. These come closest on Kalshi, so open them in FanDuel and take one only at the price shown or better.</p><div id="fplist"></div></div><p class="sm" id="tencut" style="margin-top:14px"></p><p class="sm" id="tenmiss" style="margin-top:10px"></p><div id="kmore" hidden><h3 class="grp">More on Kalshi</h3><p class="sm dim" id="kcount" style="margin-bottom:12px"></p><div id="klist"></div><button type="button" id="kbtn" class="wide" hidden></button></div></section>
 
@@ -203,7 +214,9 @@ body[data-v=games] #shell{grid-template-columns:196px minmax(0,1fr) 420px}body[d
 <h3 class="grp">Does it work?</h3><p>We replayed this exact method on 9,296 college football games from 2006 to 2019, with 4 to 22 sportsbooks each. The win chances held up: when it said 56%, about 56% won. Bets worth 3% or more earned about 5%, give or take 3. Bets worth less than 2% only broke even. That is why a price has to be worth 3% to be called good here.</p>
 <p>That test used prices from near kickoff, some of them out of date, and older sportsbooks than the ones here. Real results will be lower than a perfect test, and they are graded under Our picks. Pro football, basketball and hockey have not been tested this way.</p>
 <p>Soccer was, on 42,481 matches. The win chances were accurate there too, but bets that looked 3% or better lost about 4%, give or take 4. So soccer prices are never called good here.</p>
-<p>Player props were checked against 86,981 Kalshi prices from this fall. Kalshi alone was about as accurate as anything we tried. Our own numbers helped slightly in the NBA and not at all in the NFL, so a prop’s win chance now comes mostly from Kalshi. The best use is to compare it with your sportsbook.</p>
+<p>Player props were checked against 86,981 Kalshi prices from this fall. Kalshi alone was about as accurate as anything we tried. Our own numbers helped slightly in the NBA and not at all in the NFL, so a prop’s win chance now comes mostly from Kalshi. In the NBA, DraftKings’ prices are averaged in too. The best use is to compare it with your sportsbook.</p>
+<p>Halves, quarters, team totals, futures and the extra sports compare Kalshi, Polymarket and DraftKings, whichever list the bet. A price is only called good when at least two of them do and they roughly agree. These have no track record here yet.</p>
+<p>Same-game parlays use how often bets really won together: NFL games from 2019 to 2024 and NBA games from 2021 to 2025. On later games they had never seen, the chances were off by about 1 point on one player’s stats, where multiplying them separately was off by about 10.</p>
 <p>Expert picks and public betting are shown for you to weigh. They do not change a win chance or the order of the top 10, because there is no past record to test them on.</p>
 <h3 class="grp">Is everything up to date?</h3><ul id="feeds"></ul><p class="dim" id="src"></p></section>
 </main>
@@ -221,6 +234,10 @@ body[data-v=games] #shell{grid-template-columns:196px minmax(0,1fr) 420px}body[d
 <script src="js/picks.js"></script>
 <script src="js/games.js"></script>
 <script src="js/players.js"></script>
+<script src="js/sgp.js"></script>
+<script src="js/morebets.js"></script>
+<script src="js/more.js"></script>
+<script src="js/notify.js"></script>
 <script src="js/record.js"></script>
 <script src="js/mybets.js"></script>
 <script src="js/share.js"></script>

@@ -91,7 +91,7 @@ function care(b) {
 }
 function note(b) {
   if (b.kp)
-    return `<span class="note"><span>From ${kalFrom()}</span><b>Good at ${orBetter(b.q, true)} or better at any book</b></span>`;
+    return `<span class="note"><span>From ${b.kp.o ? moreFrom() : kalFrom()}</span><b>Good at ${orBetter(b.q, true)} or better at any book</b></span>`;
   if (b.kal) return `<span class="note"><span>From ${kalFrom()}</span><b>${sayNeed(b)}</b></span>`;
   const w = b.live ? '' : from(b.m === 'prop' ? { sp: 'Props' } : b.g);
   const n = !b.live && b.side < 2 && D.books[b.book] === 'DraftKings' && now.get(b.g)?.[b.m],
@@ -284,10 +284,7 @@ function ten(games) {
         const b = r.b,
           p = r.p,
           x = [];
-        if (b.kp)
-          x.push(
-            `Our numbers say ${pc(b.kp.own)} and Kalshi says ${pc(b.kp.m)}. This leans on Kalshi, which has been the better guess.`,
-          );
+        if (b.kp) x.push(`${propSays(b.kp)} This leans on the markets, which have been the better guess.`);
         else if (p.text)
           x.push(
             (b.m === 'prop' && !p.yes.length ? 'Experts are on the other side' : 'Backed by ' + p.text) +
@@ -307,8 +304,8 @@ function ten(games) {
               `${D.books[o.book]} has a better price: ${o.m === 'ml' ? '' : (o.m === 'spread' ? sg(o.line) : o.line) + ' at '}${sg(o.odds)}.`,
             );
         }
-        return `${i === fairly ? `<li class="turn">${i ? 'The price is against you on the rest. They only fill out the list.' : 'No price is in your favor right now. These are the least bad.'}</li>` : i === good ? `<li class="turn">${i ? 'The rest are close to break-even.' : 'Nothing clears our bar for a good price right now. These are close to break-even.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.kp ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}` : b.m === 'total' ? label(D, b) + ' ' + (UNIT[b.g.sp] || 'points') : label(D, b))}</h3><p class="sm dim">${esc(match(b.g))}, ${esc(when(b.g))}</p></div><div class="px">${b.kal || b.kp ? cents(b.cents) : sg(b.odds)}<span>${b.kal || b.kp ? 'Kalshi' : esc(D.books[b.book])}</span></div>
-<div class="more"><div class="act"><b class="${r.t === 2 ? 'tgt' : ''}">${['Against you', 'Break-even', 'Good price'][r.t]}</b><span class="dim sm">${b.ev < 0 ? '−' : '+'}${Math.abs(b.ev * 100).toFixed(1)}% value</span><span style="flex:1"></span>${b.live || b.kal || b.kp ? '' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}</div>${note(b)}<p class="sm" style="margin-top:5px">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${b.kal || b.kp ? ` Like ${sg(Math.round(b.odds))} after Kalshi’s fee.` : ''}${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${(mine || KL) && b.m !== 'prop' ? askBox(b) : ''}${acts(b)}</div></li>`;
+        return `${i === fairly ? `<li class="turn">${i ? 'The price is against you on the rest. They only fill out the list.' : 'No price is in your favor right now. These are the least bad.'}</li>` : i === good ? `<li class="turn">${i ? 'The rest are close to break-even.' : 'Nothing clears our bar for a good price right now. These are close to break-even.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.kp ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}` : b.m === 'total' ? label(D, b) + ' ' + (UNIT[b.g.sp] || 'points') : label(D, b))}</h3><p class="sm dim">${esc(match(b.g))}, ${esc(when(b.g))}</p></div><div class="px">${inCents(b) ? cents(b.cents) : sg(b.odds)}<span>${inCents(b) ? 'Kalshi' : esc(D.books[b.book])}</span></div>
+<div class="more"><div class="act"><b class="${r.t === 2 ? 'tgt' : ''}">${['Against you', 'Break-even', 'Good price'][r.t]}</b><span class="dim sm">${b.ev < 0 ? '−' : '+'}${Math.abs(b.ev * 100).toFixed(1)}% value</span><span style="flex:1"></span>${b.live || b.kal || b.kp ? '' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}</div>${note(b)}<p class="sm" style="margin-top:5px">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${inCents(b) ? ` Like ${sg(Math.round(b.odds))} after Kalshi’s fee.` : ''}${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${(mine || KL) && b.m !== 'prop' ? askBox(b) : ''}${acts(b)}</div></li>`;
       }).join('') ||
       `<li style="padding:20px 0">${KL ? (KAL ? 'No Kalshi prices for these games right now. Try another day or sport.' : checked ? 'Kalshi prices did not load. The page tries again every 2 minutes.' : 'Loading Kalshi prices.') : LV ? 'No live prices for these games yet. They cover NBA, NFL, NHL and college football games in the next day and a half.' : 'No games left for this day.'}</li>`;
   $('tenshare').hidden = !T.length;
@@ -322,7 +319,7 @@ function ten(games) {
         ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.`
         : mine
           ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.'
-          : 'Every spread, moneyline, total and player prop together, ranked by value and how steady the payout is. A good price is one that should earn 3% or more. We replayed this method on 9,296 past college football games: bets worth 3% or more made about 5%, give or take 3, and bets worth less than 2% only broke even. Expert picks are shown but do not change the order. Game bets use whichever sportsbook pays best. Soccer is never called good, because the same bets lost about 4% on past matches. Player props count half their value until they have a record. They use Kalshi, where our free prop prices come from.') +
+          : 'Every spread, moneyline, total and player prop together, ranked by value and how steady the payout is. A good price is one that should earn 3% or more. We replayed this method on 9,296 past college football games: bets worth 3% or more made about 5%, give or take 3, and bets worth less than 2% only broke even. Expert picks are shown but do not change the order. Game bets use whichever sportsbook pays best. Soccer is never called good, because the same bets lost about 4% on past matches. Player props count half their value until they have a record. They use DraftKings’ NBA prices and Kalshi, where our free prop prices come from.') +
     (LV || mine ? ' At most two come from any one game.' : ' Each game can have up to two game bets and two player props.');
   const m = A.filter(b => !['ml', 'prop'].includes(b.m) && !T.some(r => r.b === b))
     .map(b => [b, popular(b)])

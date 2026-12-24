@@ -142,6 +142,7 @@ function feeds() {
     L = [
       ['Sportsbook odds', HL?.odds, 30, 'loaded once a day'],
       ['Kalshi prices', KAL?.made, 1.5, 'every 10 minutes, 30 overnight'],
+      ['Halves, futures, other sports, NBA props', MORE?.made, 1.5, 'every 10 minutes, 30 overnight'],
       ['Expert picks and public betting', HL?.extras, 36, 'once a day'],
       ...Object.values(HL?.parts || {})
         .filter(p => !/^Sportsbook|^Claude/.test(p.n))
@@ -152,7 +153,7 @@ function feeds() {
     x =>
       `<li><span>${esc(x[0])}</span><span class="${late(x) && (x[1] || checked) ? 'bad' : ''}">${x[1] ? ago(x[1]) : checked ? 'not loaded' : 'loading'}${late(x) && (x[1] || checked) ? ', behind' : x[3] ? `, ${x[3]}` : ''}</span></li>`,
   ).join('');
-  const bad = L.filter(x => late(x) && (x[0] !== 'Kalshi prices' || checked)).map(x => x[0].toLowerCase());
+  const bad = L.filter(x => late(x) && (!/^(Kalshi|Halves)/.test(x[0]) || checked)).map(x => x[0].toLowerCase());
   $('warn').hidden = !HL || !bad.length;
   $('warn').textContent = bad.length ? `Running behind right now: ${andList(bad)}. Double-check prices in your app.` : '';
 }

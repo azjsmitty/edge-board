@@ -1,8 +1,15 @@
 // The slip, "I took it", and settling a visitor's own bets.
 // Best single book that offers every leg. Same-game legs move together, so they can't be multiplied.
+// A parlay of game bets at one sportsbook uses that book's own odds. Same-game parlays and player props have no public odds, so for those
+// the page works out the chance they all win (sgp.js) and the price to look for.
 function parlay(L) {
   if (L.length < 2) return null;
-  if (new Set(L.map(b => b.g)).size < L.length) return { same: true };
+  if (L.some(b => b.m === 'prop') || new Set(L.map(b => b.g)).size < L.length) {
+    const J = together(L);
+    if (!J || clash(L)) return { cant: clash(L) || 'A draw can’t be combined with other bets on the same game here.' };
+    if (!(J.p > 0.0005)) return { cant: 'These can hardly ever win together, so there is no fair price to show.' };
+    return { sgp: true, ...J, need: goodAt({ win: J.p, lose: 1 - J.p }) };
+  }
   let best = null;
   D.books.forEach((n, i) => {
     let d = 1,
@@ -21,8 +28,23 @@ function parlay(L) {
   });
   return best || { none: true };
 }
+const clash = L =>
+  L.some((a, i) => L.some((b, j) => j > i && a.g === b.g && a.m === 'total' && b.m === 'total' && a.side !== b.side)) ||
+  L.some((a, i) => L.some((b, j) => j > i && a.pid && a.pid === b.pid && a.prop?.k === b.prop?.k))
+    ? 'Two of these are opposite or repeat bets on the same thing. Remove one.'
+    : '';
+let sgpPaid = '';
+const sgpSay = P => {
+  const t = sgpPaid.replace(/[−–]/g, '-').replace(/\s/g, ''),
+    o = /^[+-]?\d+$/.test(t) ? +t : NaN;
+  if (!t) return '';
+  if (!(Math.abs(o) >= 100)) return 'Type the odds, such as +350.';
+  const e = P.p * dec(o) - 1;
+  return `<b>${e >= GOOD ? 'Good price.' : e >= 0 ? 'About break-even.' : 'Skip it.'}</b> ${sg(o)} is worth ${e > 0 ? '+' : ''}${cash(e * 100)} per $100.`;
+};
+const legName = b => (b.m === 'prop' ? longName(b) : label(D, b));
 function slip() {
-  const L = st.slip.map(k => [...every, ...fan].find(b => id(b) === k)).filter(Boolean),
+  const L = st.slip.map(slipBet).filter(Boolean),
     P = parlay(L),
     ok = P && P.book;
   if (!L.length) slipOpen = false;
@@ -30,18 +52,26 @@ function slip() {
   $('sbar').setAttribute('aria-expanded', slipOpen);
   $('sbody').hidden = !slipOpen;
   $('sbar').innerHTML =
-    `<b>Your slip${L.length ? ': ' + L.length + (L.length > 1 ? ' bets' : ' bet') : ''}</b><span class="d">${!L.length ? 'Tap any price to add it' : ok ? `Parlay ${sg(amer(P.d))}, wins ${pc(P.p)}` : slipOpen ? 'Close' : 'Open'}</span>`;
+    `<b>Your slip${L.length ? ': ' + L.length + (L.length > 1 ? ' bets' : ' bet') : ''}</b><span class="d">${!L.length ? 'Tap any price to add it' : ok ? `Parlay ${sg(amer(P.d))}, wins ${pc(P.p)}` : P?.sgp ? `Parlay, good at ${sg(P.need)}` : slipOpen ? 'Close' : 'Open'}</span>`;
+  if (document.activeElement?.id === 'spaid') return; // someone is typing in it
   $('sbody').innerHTML = !L.length
     ? '<p class="d">Nothing here yet. Add bets from the lists above to see what they pay alone or together.</p>'
-    : `<ul>${L.map(b => `<li><div><b>${esc(label(D, b))}</b><div class="sm d">${esc(match(b.g))}. Wins ${pc(b.q)}</div></div><div style="text-align:right"><b>${sg(b.odds)}</b><div class="sm d">${esc(D.books[b.book])}</div></div><button type="button" data-add="${esc(id(b))}" aria-label="Remove ${esc(full(b))}">×</button><button type="button" class="tk" data-took="slip:${esc(id(b))}">${taken(b) ? 'You took this' : 'I took it'}</button></li>`).join('')}</ul>` +
+    : `<ul>${L.map(b => `<li><div><b>${esc(legName(b))}</b><div class="sm d">${esc(match(b.g))}. Wins ${pc(b.q)}</div></div><div style="text-align:right">${b.nopx ? '<b>–</b>' : `<b>${b.m === 'prop' && inCents(b) ? cents(b.cents) : sg(b.odds)}</b><div class="sm d">${esc(b.m === 'prop' && inCents(b) ? 'Kalshi' : D.books[b.book])}</div>`}</div><button type="button" data-add="${esc(slipKey(b))}" aria-label="Remove ${esc(legName(b))}">×</button><button type="button" class="tk" data-took="slip:${esc(slipKey(b))}">${taken(b) ? 'You took this' : 'I took it'}</button></li>`).join('')}</ul>` +
       (ok
         ? `<div class="par"><b>${st.stake > 0 ? `$${st.stake} pays $${(st.stake * (P.d - 1)).toFixed(2)} profit` : ''}</b><p>As a ${L.length}-bet parlay at ${esc(P.book)}, ${sg(amer(P.d))}. It wins about ${pc(P.p)} of the time, and its value is ${P.ev > 0 ? '+' : ''}${cash(P.ev * 100)} per $100.</p></div>`
-        : P
-          ? `<p class="d" style="padding-top:12px">${P.same ? 'Two of these are from the same game. Their results affect each other, so the parlay chance can’t be worked out here.' : 'No single book on this board lists all of these bets, so they can’t be combined.'}</p>`
-          : '') +
+        : P?.sgp
+          ? `<div class="par"><b>Good at ${sg(P.need)} or better</b><p>${L.length === 2 ? 'Both' : `All ${L.length}`} win about ${pc(P.p)} of the time. The fair price is ${sg(Math.round(amer(1 / P.p)))}.${Math.abs(P.p / P.apart - 1) > 0.04 ? ` These bets ${P.p > P.apart ? 'help each other' : 'work against each other'}: as separate events it would be ${pc(P.apart)}.` : ''}</p>${P.rough ? '<p class="sm">We have not measured how player stats move together in this sport, so treat this as rough.</p>' : ''}<label class="sm" style="display:block;margin-top:10px;font-weight:600">What does your sportsbook pay?<input id="spaid" type="text" autocomplete="off" enterkeyhint="done" maxlength="7" placeholder="+350" value="${esc(sgpPaid)}" style="max-width:130px;color:#10201a;display:block;margin-top:4px"></label><p id="spsay" role="status" style="margin-top:6px">${sgpSay(P)}</p></div>`
+          : P
+            ? `<p class="d" style="padding-top:12px">${P.cant || 'No single book on this board lists all of these bets, so they can’t be combined.'}</p>`
+            : '') +
       '<p class="sm d" style="padding-top:12px">This only tracks bets for you. It does not place them.</p>' +
-      (L.length > 1 ? '<button type="button" class="sbtn" data-took="parlay">I took the parlay</button>' : '') +
+      (L.length > 1 && !P?.cant ? '<button type="button" class="sbtn" data-took="parlay">I took the parlay</button>' : '') +
       '<button type="button" id="sclear" class="sbtn">Clear slip</button>';
+  if ($('spaid'))
+    $('spaid').oninput = e => {
+      sgpPaid = e.target.value;
+      $('spsay').innerHTML = sgpSay(P);
+    };
   if ($('sclear'))
     $('sclear').onclick = () => {
       st.slip = [];
@@ -74,10 +104,20 @@ const keep = () => {
 };
 const bkey = b => [b.g.id, b.m, b.m === 'prop' ? nameKey(b.prop.n) + b.prop.k : '', b.side].join('|');
 const taken = b => MY.some(x => !x.r && (x.key === bkey(b) || x.legs?.some(l => l.key === bkey(b))));
+const legBtns = b =>
+  (b.pickSide && b.prop.k !== 'ftd' ? [0, 1] : [b.side])
+    .map(s => {
+      const k = slipKey({ ...b, side: s }),
+        on = st.slip.includes(k),
+        w =
+          !b.pickSide || b.prop.k === 'ftd' ? '' : YN.has(b.prop.k) && b.line < 1 ? (s ? ' no' : ' yes') : s ? ' under' : ' over';
+      return `<button type="button" data-add="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'}${w} ${esc(b.prop.n)} ${on ? 'from' : 'to'} parlay">+${w || ' Parlay'}</button>`;
+    })
+    .join('');
 const acts = b => {
   const k = id(b) + '|' + b.line;
   reg.set(k, b);
-  return `<div class="acts"><button type="button" data-took="${esc(k)}"${taken(b) ? ' class="did"' : ''}>${taken(b) ? 'You took this' : 'I took it'}</button><button type="button" data-share="${esc(k)}" aria-label="Share ${esc(longName(b))}">Share</button></div>`;
+  return `<div class="acts"><button type="button" data-took="${esc(k)}"${taken(b) ? ' class="did"' : ''}>${taken(b) ? 'You took this' : 'I took it'}</button>${b.m === 'prop' ? legBtns(b) : ''}<button type="button" data-share="${esc(k)}" aria-label="Share ${esc(longName(b))}">Share</button></div>`;
 };
 const legOf = b => ({
   key: bkey(b),
@@ -92,6 +132,7 @@ const legOf = b => ({
   odds: Math.round(b.odds),
   p: longName(b),
   ...(b.g.ml.some(o => o?.length === 3) ? { three: 1 } : {}),
+  ...(b.m === 'x' ? { x: b.x, f: b.e.t === 'field' ? 1 : 0 } : {}),
   ...(b.m === 'prop' ? { who: b.prop.n, pid: b.pid, stat: b.prop.k } : {}),
 });
 let form = null;
@@ -105,16 +146,16 @@ function took(L, odds) {
   const b = L[0],
     one = L.length === 1,
     prop = one && b.m === 'prop',
-    kal_ = one && (b.kal || b.kp),
+    kal_ = one && inCents(b),
     books = [...D.books, 'Kalshi', 'Other'],
     bk = kal_ ? 'Kalshi' : one ? D.books[b.book] : odds?.book || D.books[1],
     price_ = one ? (kal_ ? cents(b.cents) : sg(Math.round(b.odds))) : odds?.d ? sg(amer(odds.d)) : '';
   form = { L, one, prop };
   $('dbody').innerHTML =
-    `<form method="dialog" id="tform"><h2>${one ? 'I took it' : `${L.length}-bet parlay`}</h2><p style="font-weight:600;margin-bottom:4px">${L.map(b => esc(prop && b.pickSide ? b.prop.n + ', ' + STAT[b.prop.k][1] : longName(b))).join('<br>')}</p><p class="sm dim">${one ? esc(match(b.g)) + ', ' + esc(when(b.g)) : 'Every bet has to win.'}</p>
+    `<form method="dialog" id="tform"><h2>${one ? 'I took it' : `${L.length}-bet parlay`}</h2><p style="font-weight:600;margin-bottom:4px">${L.map(b => esc(prop && b.pickSide ? b.prop.n + ', ' + STAT[b.prop.k][1] : longName(b))).join('<br>')}</p><p class="sm dim">${one ? esc(b.m === 'x' ? (b.e.t === 'field' ? b.e.sp : `${b.e.a} vs ${b.e.h}`) : match(b.g) + ', ' + when(b.g)) : 'Every bet has to win.'}</p>
 <div class="form2"><label>Sportsbook<select id="tb">${books.map(x => `<option${x === bk ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
 ${prop && !YN.has(b.prop.k) ? `<label>Side<select id="ts"><option value="0"${b.side ? '' : ' selected'}>Over</option><option value="1"${b.side ? ' selected' : ''}>Under</option></select></label>` : prop && b.pickSide && b.prop.k !== 'ftd' ? `<label>Side<select id="ts"><option value="0">Yes</option><option value="1">No</option></select></label>` : ''}
-${one && b.m !== 'ml' && !(prop && YN.has(b.prop.k)) ? `<label>Line<input id="tl" type="number" step="0.5" value="${b.line}"></label>` : ''}<label><span id="tol"></span><input id="to" type="text" autocomplete="off" maxlength="7" value="${esc(price_)}"></label><label>Amount bet, in dollars<input id="tm" type="number" min="0.01" step="0.01" inputmode="decimal" value="${st.stake > 0 ? st.stake : 100}"></label></div>
+${one && b.m !== 'ml' && b.m !== 'x' && !(prop && YN.has(b.prop.k)) ? `<label>Line<input id="tl" type="number" step="0.5" value="${b.line}"></label>` : ''}<label><span id="tol"></span><input id="to" type="text" autocomplete="off" maxlength="7" value="${esc(price_)}"></label><label>Amount bet, in dollars<input id="tm" type="number" min="0.01" step="0.01" inputmode="decimal" value="${st.stake > 0 ? st.stake : 100}"></label></div>
 <p class="sm" id="tmsg" role="status"></p><div class="acts"><button type="submit" class="main">Save bet</button><button type="button" data-shut>Cancel</button></div><p class="sm dim" style="margin-top:12px">This only keeps track. It does not place a bet.</p></form>`;
   const say = () => {
     const k = $('tb').value === 'Kalshi';
@@ -161,7 +202,8 @@ ${one && b.m !== 'ml' && !(prop && YN.has(b.prop.k)) ? `<label>Line<input id="tl
         const r = b.row,
           q = r ? fairChance(r, b.g, l).q : b.q;
         ev = (side ? (r ? 1 - q : q) : q) * dec(o) - 1;
-      } else
+      } else if (b.m === 'x') ev = b.q * dec(o) - 1;
+      else
         ev = (Date.now() - asked < 6e5 ? liveBet(b.g, b.m, side, l, o) : null)?.ev ?? price(D, b.g, b.m, side, l, o)?.ev ?? null;
     } else if (odds?.p) ev = odds.p * dec(o) - 1;
     const rec = one
@@ -221,6 +263,39 @@ function legEdge(l, a, h) {
       : l.m === 'spread'
         ? (l.side ? h - a : a - h) + l.line
         : (l.side ? h - a : a - h) || (l.three ? -1 : 0);
+}
+// The same for a half, a quarter or a team total, from the score by period
+function partEdge(l, A, H) {
+  if (l.f || !l.x) return null;
+  const [part, kind, who, line] = l.x,
+    per = t => (t.linescores || []).map(x => +(x.value ?? x.displayValue)),
+    n = {
+      G: null,
+      '1H': l.sp === 'NFL' || l.sp === 'NBA' || l.sp === 'College football' ? [0, 1] : [0],
+      '1Q': [0],
+      '2Q': [1],
+      '3Q': [2],
+      '4Q': [3],
+      '1P': [0],
+    }[part];
+  if (n === undefined) return null; // second halves can count overtime or not, so those are left to you
+  const sum = t => (n ? n.reduce((s, i) => s + per(t)[i], 0) : +t.score),
+    a = sum(A),
+    h = sum(H);
+  if (!Number.isFinite(a + h)) return null;
+  const v =
+    kind === 'w'
+      ? (who === 'T' ? a === h : who === 'A' ? a > h : h > a)
+        ? 1
+        : -1
+      : kind === 's'
+        ? (who === 'A' ? a - h : h - a) + line
+        : kind === 'b'
+          ? a > 0 && h > 0
+            ? 1
+            : -1
+          : (kind === 'tt' ? (who === 'A' ? a : h) : a + h) - line;
+  return l.side ? -v : v;
 }
 const nm1 = v => {
   const x = parseFloat(v);
@@ -328,6 +403,13 @@ async function settle() {
           }
           if (T.state !== 'post' || T.completed === false) break;
           l.s = [+A.score, +H.score];
+          if (l.m === 'x') {
+            const d = partEdge(l, A, H);
+            if (d == null) break; // a kind this page cannot read, so the Won and Lost buttons stay
+            l.d = d > 0 ? 'W' : d < 0 ? 'L' : 'P';
+            hit = true;
+            break;
+          }
           if (l.m !== 'prop') {
             const d = legEdge(l, ...l.s);
             l.d = d > 0 ? 'W' : d < 0 ? 'L' : 'P';
@@ -431,12 +513,12 @@ function myBets() {
           ? esc(
               b.legs
                 ? 'Waiting'
-                : b.m === 'prop'
+                : b.m === 'prop' || b.m === 'x'
                   ? 'Waiting'
                   : going({ ...b, id: b.gid, r: 'Pending' }).replace('Pending', 'Waiting'),
             )
           : `wins $${((dec(b.odds) - 1) * b.stake).toFixed(2)}`;
-    return `<div class="mb"><div><h3>${esc(b.p)}</h3><div class="sm dim">${b.legs ? b.legs.map(l => mark(l) + esc(legLine(l))).join('<br>') : `${esc(b.A)} at ${esc(b.H)}, ${esc(b.r ? dayOf(day(b)) : when(b))}${esc(legLine({ ...b, p: '' }))}`}</div></div><div>${x}<div class="sm dim">$${b.stake} at ${b.c ? b.c + '¢' : sg(b.odds)}<br>${esc(b.book)}</div></div><div class="why acts">${old ? `<button type="button" data-set="W|${esc(b.t)}">Won</button><button type="button" data-set="L|${esc(b.t)}">Lost</button><button type="button" data-set="P|${esc(b.t)}">Tie</button>` : ''}<button type="button" class="quiet" data-set="X|${esc(b.t)}" aria-label="Remove ${esc(b.p)}">Remove</button></div></div>`;
+    return `<div class="mb"><div><h3>${esc(b.p)}</h3><div class="sm dim">${b.legs ? b.legs.map(l => mark(l) + esc(legLine(l))).join('<br>') : `${b.f ? esc(b.sp) : `${esc(b.A)} ${b.m === 'x' ? 'vs' : 'at'} ${esc(b.H)}`}, ${esc(b.r ? dayOf(day(b)) : when(b))}${esc(legLine({ ...b, p: '' }))}`}</div></div><div>${x}<div class="sm dim">$${b.stake} at ${b.c ? b.c + '¢' : sg(b.odds)}<br>${esc(b.book)}</div></div><div class="why acts">${old ? `<button type="button" data-set="W|${esc(b.t)}">Won</button><button type="button" data-set="L|${esc(b.t)}">Lost</button><button type="button" data-set="P|${esc(b.t)}">Tie</button>` : ''}<button type="button" class="quiet" data-set="X|${esc(b.t)}" aria-label="Remove ${esc(b.p)}">Remove</button></div></div>`;
   };
   const O = B.filter(b => !b.r).sort((a, b) => new Date(a.k) - new Date(b.k)),
     Z = [...G].sort((a, b) => new Date(b.k) - new Date(a.k));
@@ -538,7 +620,26 @@ document.addEventListener('click', e => {
     d.setAttribute('aria-expanded', !p.hidden);
   }
 });
-const slipBet = k => [...every, ...fan].find(b => id(b) === k);
+// Player props are remembered as pp|game|player|stat|line|side and priced fresh each time
+const slipKey = b => (b.m === 'prop' ? ['pp', b.g.id, b.pid, b.prop.k, b.line, b.side].join('|') : id(b));
+function slipBet(k) {
+  if (!k.startsWith('pp|')) return [...every, ...fan].find(b => id(b) === k);
+  const [, gid, pid, s, line, side] = k.split('|'),
+    r = PP?.rows.find(r => r[0] === gid && r[1] === +pid && r[3] === s),
+    g = r && live().find(g => g.id === gid);
+  if (!g) return null;
+  const l = +line,
+    z = +side,
+    f = fairChance(r, g, l).q,
+    q = z ? 1 - f : f,
+    d = dkFor(r).find(d => d.line === l),
+    c = kalFor(r, g).find(c => c.line === l),
+    o = d && (z ? d.u : d.o),
+    ce = c && (z ? c.no : c.yes),
+    dkBest = o && (!ce || dec(o) >= dec(kodds(ce)));
+  const x = { r, g, side: z, line: l, q, own: q, m: q, ev: 0, ...(dkBest ? { o } : { c: ce || 0.5 }) };
+  return { ...propBet(x), nopx: !o && !ce };
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-add]');
   if (!b || !D) return;

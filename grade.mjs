@@ -1,11 +1,12 @@
 // Keeps score for the board itself. Every morning it writes down the top 10 and every bet priced at break-even or better, before the games start,
 // using the same code the page runs (engine.js and js/board.js). Later it settles each one at $100. Nothing is ever removed or changed.
 // board-log.json is the full record. board.json is the short version the page shows.
-import vm from 'node:vm';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { DAY, NOW, read } from './shared.mjs';
+import { openBoard } from './openboard.mjs';
 import { closing, espnGame, settle } from './settle.mjs';
 
+const SOCCER = ['Premier League', 'MLS', 'Champions League'];
 const D = read('data.json', { games: [] }),
   L = read('board-log.json', { start: new Date(NOW).toISOString(), bets: [] }),
   et = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -22,12 +23,12 @@ try {
   console.log('Kalshi prices did not load, so no player bets were logged this time');
 }
 
-export function openBoard(files) {
-  const c = vm.createContext({ console, setTimeout, AbortSignal, fetch, IN: files });
-  for (const f of ['engine.js', 'teams.js', 'js/board.js']) vm.runInContext(readFileSync(f, 'utf8'), c, { filename: f });
-  vm.runInContext('D = IN.D; PP = IN.PP; KAL = IN.KAL; MD = IN.MD; if (IN.today?.up) news(IN.today); prepare(D);', c);
-  return code => vm.runInContext(code, c);
-}
+let MORE = null;
+try {
+  MORE = await (
+    await fetch('https://raw.githubusercontent.com/azjsmitty/edge-board/live/more.json', { signal: AbortSignal.timeout(20000) })
+  ).json();
+} catch (e) {}
 
 // 1. Write down today's picks, once a day, as soon as today's prices are in
 const day = et(NOW),
@@ -39,6 +40,7 @@ if (fresh && !L.bets.some(b => b.d === day)) {
       D: structuredClone(D),
       PP: PP?.rows ? PP : null,
       KAL,
+      MORE,
       MD: read('model.json', null),
       today: read('today.json', null),
     });
@@ -49,7 +51,7 @@ if (fresh && !L.bets.some(b => b.d === day)) {
       const P = propPicks(G), ten = pickTen(A.concat(P)).map(r => r.b), rest = A.filter(b => b.ev >= 0 && !ten.includes(b)).concat(P.filter(b => !ten.includes(b)));
       return JSON.stringify(ten.concat(rest).map((b, i) => { const p = popular(b); return {
         id: b.g.id, sp: b.g.sp, k: b.g.k, g: match(b.g), p: b.m === 'prop' ? longName(b) : label(D, b), m: b.m, side: b.side, line: b.line, odds: Math.round(b.odds),
-        book: b.kp ? 'Kalshi' : D.books[b.book], q: +b.q.toFixed(3), e: +b.ev.toFixed(4), n: i < ten.length ? i + 1 : 0, x: p.yes ? [p.yes.length, p.no.length] : null, w: p.score == null ? null : Math.round(p.score),
+        book: inCents(b) ? 'Kalshi' : D.books[b.book], q: +b.q.toFixed(3), e: +b.ev.toFixed(4), n: i < ten.length ? i + 1 : 0, x: p.yes ? [p.yes.length, p.no.length] : null, w: p.score == null ? null : Math.round(p.score),
         three: b.g.ml.some(o => o && o.length === 3) ? 1 : undefined, ...(b.m === 'prop' ? {who: b.prop.n, pid: b.pid, stat: b.prop.k, own: +b.kp.own.toFixed(3), kq: +b.kp.m.toFixed(3)} : {})
       } }));
     })()`),
@@ -87,7 +89,7 @@ const sum = B => {
   };
 };
 const B = L.bets,
-  good = b => b.e >= 0.03 && !['Premier League', 'MLS', 'Champions League'].includes(b.sp), // soccer is never called good
+  good = b => b.e >= 0.03 && !SOCCER.includes(b.sp), // soccer is never called good
   liked = b => b.w != null && b.w > 50;
 const monday = k => {
   const d = new Date(k + 'T12:00Z');

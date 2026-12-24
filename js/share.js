@@ -37,8 +37,8 @@ async function picture(L, title) {
       x.textAlign = al;
       x.fillText(s, X, Y);
     },
-    px = b => (b.kal || b.kp ? cents(b.cents) : sg(b.odds)),
-    bk = b => (b.kal || b.kp ? 'Kalshi' : D.books[b.book]),
+    px = b => (inCents(b) ? cents(b.cents) : sg(b.odds)),
+    bk = b => (inCents(b) ? 'Kalshi' : D.books[b.book]),
     gd = b => (b.kp ? `Good at ${orBetter(b.q, true)} or better` : sayNeed(b));
   x.fillStyle = '#fff';
   x.fillRect(0, 0, W_, H);

@@ -72,7 +72,7 @@ ${facts.length ? `<div class="three">${facts.map(f => `<div><b>${esc(f[0])}</b>$
     .join(
       '',
     )}</tbody></table><p class="sm dim" style="margin-top:8px">Each dot is a sportsbook, and further right pays more. Past the line is a good price. The ringed dot is FanDuel. Tap a row to see them all.</p></div>
-${pr.length ? `<div><h3>Player props to look for</h3>${pr.map(propCard).join('')}</div>` : ''}${T}<p class="sm dim">Green is the best price for that bet.</p>${x.length ? `<div class="facts2">${x.map(t => `<p class="sm">${esc(t)}</p>`).join('')}</div>` : ''}</div>`;
+${moreParts(g)}${pr.length ? `<div><h3>Player props to look for</h3>${pr.map(propCard).join('')}</div>` : ''}${T}<p class="sm dim">Green is the best price for that bet.</p>${x.length ? `<div class="facts2">${x.map(t => `<p class="sm">${esc(t)}</p>`).join('')}</div>` : ''}</div>`;
 }
 let gmore = 12;
 let sel = null;
@@ -321,7 +321,7 @@ function sheet() {
       .filter(([, p]) => p.score >= 60 && p.yes.length + 0 >= 0)
       .sort((a, b) => b[1].score - a[1].score)[0],
     C = changes(up);
-  const px = best && (best.kal || best.kp ? `${cents(best.cents)} at Kalshi` : `${sg(best.odds)} at ${D.books[best.book]}`),
+  const px = best && (inCents(best) ? `${cents(best.cents)} at Kalshi` : `${sg(best.odds)} at ${D.books[best.book]}`),
     gd = best && (best.kp ? `Good at ${orBetter(best.q, true)} or better at any book.` : sayNeed(best) + '.');
   out('sheet').innerHTML =
     `<div class="bestb"><p class="lab">Best bet ${esc(word_)}</p>${best ? `<h2>${esc(longName(best))}</h2><p><b>${esc(px)}.</b> ${esc(gd)}</p><p class="sm dim">${esc(match(best.g))}, ${esc(when(best.g))}. Wins about ${Math.round(best.q * 100)}%.</p>${acts(best).replace(/<\/div>$/, '<a class="sm" href="#ten">Top 10</a></div>')}` : `<h2>Nothing good enough yet</h2><p>No price ${esc(word_)} clears our bar. Passing is a fine bet.</p><a class="sm" href="#ten">Top 10</a>`}</div>

@@ -45,11 +45,25 @@ async function quotes(ids) {
   return out;
 }
 async function kalshi() {
-  for (const u of ['https://raw.githubusercontent.com/azjsmitty/edge-board/live/kalshi.json'])
+  const load = async (f, ok, set) => {
     try {
-      const j = await (await fetch(u, { cache: 'no-cache', signal: soon() })).json();
-      if (Array.isArray(j.games) && (!KAL || j.made >= KAL.made)) KAL = j;
+      const u = `https://raw.githubusercontent.com/azjsmitty/edge-board/live/${f}.json`,
+        j = await (await fetch(u, { cache: 'no-cache', signal: soon() })).json();
+      if (ok(j)) set(j);
     } catch (e) {}
+  };
+  await Promise.all([
+    load(
+      'kalshi',
+      j => Array.isArray(j.games) && (!KAL || j.made >= KAL.made),
+      j => (KAL = j),
+    ),
+    load(
+      'more',
+      j => Array.isArray(j.ev) && Array.isArray(j.dk) && (!MORE || j.made >= MORE.made),
+      j => (MORE = j),
+    ),
+  ]);
 }
 async function reprice() {
   const old = new Map(liveBets.filter(b => b.m === 'ml' && !b.side).map(b => [b.g, b.q]));
@@ -214,9 +228,9 @@ async function beat() {
 let known = null;
 function alerts() {
   const b = $('bell');
-  b.setAttribute('aria-pressed', !!st.al);
-  b.lastElementChild.textContent = st.al ? 'Alerts on' : 'Alerts';
-  b.setAttribute('aria-label', 'Alerts when a price turns good');
+  b.setAttribute('aria-pressed', !!st.al || !!st.phone);
+  b.lastElementChild.textContent = st.al || st.phone ? 'Alerts on' : 'Alerts';
+  b.setAttribute('aria-label', 'Alerts');
   if (!st.al || !D || !checked) {
     known = null;
     return;
@@ -234,11 +248,17 @@ function alerts() {
             .filter(x => x.ev >= GOOD)
             .map(x => [
               'P' + x.r[0] + x.r[1] + x.r[3] + x.line + x.side,
-              `${PP.who[x.r[1]][0]}, ${what(x.r[3], x.line, x.side).toLowerCase()}, ${cents(x.c)} at Kalshi`,
+              `${PP.who[x.r[1]][0]}, ${what(x.r[3], x.line, x.side).toLowerCase()}, ${x.o ? sg(x.o) + ' at DraftKings' : cents(x.c) + ' at Kalshi'}`,
               match(x.g),
               '#players',
             ])
         : []),
+      ...goodMore().map(b => [
+        'X' + b.g.id + b.x.join() + b.side,
+        `${b.txt}, ${pxText(b)} at ${bkText(b)}`,
+        b.e.t === 'field' ? b.e.sp : `${b.e.a} vs ${b.e.h}`,
+        '#more',
+      ]),
     ];
   // prices that only just loaded are not news
   const now_ = new Set(L.map(x => x[0])),
@@ -272,19 +292,7 @@ setInterval(() => {
   const t = late ? 'Live feed paused' : m ? `Checked ${m} min ago` : 'Checked just now';
   if (p.textContent !== t) p.textContent = t;
 }, 1000);
-$('bell').onclick = () => {
-  st.al = !st.al;
-  save();
-  if (st.al) {
-    try {
-      if (window.Notification?.permission === 'default') Notification.requestPermission();
-    } catch (e) {}
-    $('toast').hidden = false;
-    $('toastb').innerHTML =
-      '<b>Alerts are on</b><span class="sm">Keep this page open. It checks every 2 minutes and tells you here when a live price turns good.</span>';
-  } else $('toast').hidden = true;
-  alerts();
-};
+$('bell').onclick = () => alertBox();
 $('toastx').onclick = () => {
   $('toast').hidden = true;
 };

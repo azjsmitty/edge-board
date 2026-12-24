@@ -19,8 +19,17 @@ function ladder(r, g) {
     return `<tr><td>${s === 'td' ? l + 0.5 + '+' : l}</td><td>${orBetter(f.q, b)}</td><td>${orBetter(1 - f.q, b)}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
+// What each source thinks, in one line
+const dkText = (r, l) => {
+  const d = dkFor(r).find(d => d.line === l);
+  return d ? ` DraftKings pays ${sg(d.o)} over${d.u ? `, ${sg(d.u)} under` : ''}.` : '';
+};
+const propSays = x =>
+  [`Our numbers say ${pc(x.own)}`, x.km != null && `Kalshi ${pc(x.km)}`, x.dq != null && `DraftKings ${pc(x.dq)}`]
+    .filter(Boolean)
+    .join(', ') + '.';
 const propCard = x =>
-  `<div class="pp"><div><h3>${esc(PP.who[x.r[1]][0])}</h3><p class="ppw">${esc(what(x.r[3], x.line, x.side))}</p><div class="sm dim">${esc(x.r[2] ? x.g.hn : x.g.an)} ${x.r[2] ? 'vs' : 'at'} ${esc(x.r[2] ? x.g.an : x.g.hn)}, ${esc(when(x.g))}</div></div><div class="need1"><b>${orBetter(x.q, true)}</b><span>or better</span></div><p class="sm ppx">${pc(x.own)} by our numbers, ${pc(x.m)} by Kalshi. Kalshi sells it at <b>${cents(x.c)}</b>, like ${sg(Math.round(kodds(x.c)))} after its fee.</p>${acts(propBet(x))}</div>`;
+  `<div class="pp"><div><h3>${esc(PP.who[x.r[1]][0])}</h3><p class="ppw">${esc(what(x.r[3], x.line, x.side))}</p><div class="sm dim">${esc(x.r[2] ? x.g.hn : x.g.an)} ${x.r[2] ? 'vs' : 'at'} ${esc(x.r[2] ? x.g.an : x.g.hn)}, ${esc(when(x.g))}</div></div><div class="need1"><b>${orBetter(x.q, true)}</b><span>or better</span></div><p class="sm ppx">${propSays(x)} ${x.o ? `DraftKings pays <b>${sg(x.o)}</b>.` : `Kalshi sells it at <b>${cents(x.c)}</b>, like ${sg(Math.round(kodds(x.c)))} after its fee.`}</p>${acts(propBet(x))}</div>`;
 function fanProps(games) {
   // FanDuel's own prop prices are not free, so show what price to look for there
   const L =
@@ -85,7 +94,7 @@ function playerList(games) {
           far = F.k && Math.abs(F.own - F.k.m) > 0.13;
         return `<div class="pp"><div><h3>${esc(w[0])}</h3><div class="sm dim">${place(r, g)}</div><p class="sm">${one ? `Scores first ${pc(F.q)} of the time.` : `We expect <b>${small ? r[4].toFixed(['td', 'g', 'stl', 'blk'].includes(s) ? 2 : 1) : Math.round(r[4])}</b> ${STAT[s][1]}. Season average ${r[5]}, last five ${r[6]}.`}</p></div>
 <div class="two2"><div class="need1"><b>${orBetter(F.q, b)}</b><span>${esc(what(s, l, 0))}</span></div>${one ? '' : `<div class="need1"><b>${orBetter(1 - F.q, b)}</b><span>${esc(what(s, l, 1))}</span></div>`}</div>
-<div class="ppx">${F.k ? `<p class="sm dim">Kalshi has it at ${pc(F.k.m)}, we say ${pc(F.own)}.${far ? ' That is a big gap, so check the news before betting it.' : ''}</p>` : ''}${one ? '' : `<details data-p="${esc(k)}"${openP.has(k) ? ' open' : ''}><summary>Other lines</summary>${openP.has(k) ? ladder(r, g) : '<div></div>'}</details>`}${acts(
+<div class="ppx">${F.k ? `<p class="sm dim">${[F.k.km != null && 'Kalshi has it at ' + pc(F.k.km), F.k.dq != null && 'DraftKings at ' + pc(F.k.dq), 'we say ' + pc(F.own)].filter(Boolean).join(', ')}.${dkText(r, l)}${far ? ' That is a big gap, so check the news before betting it.' : ''}</p>` : ''}${one ? '' : `<details data-p="${esc(k)}"${openP.has(k) ? ' open' : ''}><summary>Other lines</summary>${openP.has(k) ? ladder(r, g) : '<div></div>'}</details>`}${acts(
           {
             m: 'prop',
             pickSide: 1,
@@ -134,7 +143,7 @@ function playerList(games) {
     c = t?.cal?.find(c => Math.abs(c[1] - 0.75) < 0.05);
   $('plhow').textContent =
     st.ps === 'best' && !f
-      ? 'The player bets closest to paying off. None is a good bet unless your sportsbook pays the big number or better, so check it in FanDuel. One bet per player.'
+      ? 'The player bets closest to paying off, at Kalshi or DraftKings. None is a good bet unless your sportsbook pays the big number or better, so check it in FanDuel. One bet per player.'
       : 'The big numbers are the worst price still worth taking on each side. If your sportsbook pays that or better, it is a good bet by our estimate. These lean on Kalshi’s price wherever it has one.';
   $('pltest').textContent =
     (t?.first

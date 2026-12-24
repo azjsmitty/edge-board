@@ -3,6 +3,8 @@
 // ---- Tabs: four main ones, each with its own pages ----
 const TAB = {
   games: ['games', 1, 'Games'],
+  more: ['games', 0, 'More bets'],
+  fut: ['games', 0, 'Futures'],
   ten: ['picks', 2, 'Top 10'],
   top: ['picks', 2, 'Lock'],
   picks: ['picks', 2, 'All bets'],
@@ -159,6 +161,8 @@ function draw() {
     picks,
     () => projections(games),
     () => playerList(games),
+    moreSports,
+    futures,
     hands,
     back,
   ]);

@@ -22,7 +22,7 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 ## What each file does
 
 - `index.html`, `js/`, `teams.js`, `engine.js`: the page. `js/board.js` holds the thinking, `engine.js` the pricing.
-- `update.mjs` odds, `players.mjs` box scores, injuries and weather, `model.mjs` and `props/` projections, `kalshi.mjs` Kalshi prices.
+- `update.mjs` odds, `players.mjs` box scores, injuries and weather, `model.mjs` and `props/` projections, `kalshi.mjs` Kalshi prices, `more.mjs` halves, quarters, team totals, other sports, futures and DraftKings props, `futures.mjs` DraftKings futures, `push.mjs` phone alerts.
 - `grade.mjs` writes down the top 10 and every fair price each morning and settles them (`board-log.json`). `paper.mjs` does the same for Claude's bets. `settle.mjs` is the shared grading.
 - `props/retrain.py` refits the player models every week and keeps a new one only if it tests at least as well.
 - `tests/history/` holds the tests on past seasons. `research/` collects past prices for them.
@@ -30,3 +30,9 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 ## How good is it?
 
 On 9,296 college football games (2006 to 2019), bets this method priced at 3% or more earned about 5%, give or take 3. Bets under 2% broke even. The win chances were accurate. The closing prices in that test are kinder than real life, and pro football, basketball and hockey are not tested yet. On 42,481 soccer matches the same bets lost about 4%, give or take 4, so soccer is never called good. On 86,981 Kalshi player prices (`research/blend.py`), Kalshi was about as good as any mix with our own numbers, so props use 30% ours in the NBA, none in the NFL and 20% for hockey and first touchdowns, which are untested. The projections alone have not beaten the sportsbooks.
+
+## Phone alerts
+The bell on the page signs a phone up. The phone's address is locked so only `push.mjs` can open it, then arrives as a GitHub issue or a line in `phones.txt`. The site's key for this is worked out from `ODDS_API_KEY`, so if that secret changes, every phone has to sign up again.
+
+## Same-game parlays
+`js/sgp.js` holds how bets move together, measured by `tests/history/sgp.py`.

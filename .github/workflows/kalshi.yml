@@ -7,11 +7,12 @@ on:
     - cron: '17 * * * *' # restarts the chain if it ever breaks
   push:
     branches: [main]
-    paths: [kalshi.mjs, more.mjs, cities.mjs, due.mjs, .github/workflows/kalshi.yml]
+    paths: [kalshi.mjs, more.mjs, cities.mjs, push.mjs, webpush.mjs, phones.txt, due.mjs, .github/workflows/kalshi.yml]
   workflow_dispatch:
 permissions:
   contents: write
   actions: write # only to start the next run and the refresh
+  issues: read # phones that sign up for alerts arrive as issues
 concurrency: # a new run replaces the old one, so there is never more than one chain
   group: kalshi
   cancel-in-progress: true
@@ -34,15 +35,25 @@ jobs:
         run: |
           M=$(node due.mjs); echo "$M"
           if [ "$M" != "mode=skip" ]; then gh workflow run refresh.yml --ref main; fi
+      - name: Read what is stored now # if this fails, stop here, so the phones that signed up are never lost
+        run: |
+          if [ -n "$(git ls-remote origin refs/heads/live)" ]; then
+            git fetch -q --depth 1 origin live || { sleep 10; git fetch -q --depth 1 origin live; }
+            for f in more push push-state; do if git cat-file -e FETCH_HEAD:$f.json 2>/dev/null; then git show FETCH_HEAD:$f.json > $f.json; fi; done
+          fi
       - run: node kalshi.mjs
       - name: Halves, quarters, more sports and futures # if this part fails, the last good file stays
         continue-on-error: true
-        run: |
-          git fetch -q --depth 1 origin live && git show FETCH_HEAD:more.json > more.json 2>/dev/null || rm -f more.json
-          SHOW=1 node more.mjs
+        run: node more.mjs
+      - name: Phone alerts
+        continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }} # only used to work out the site's own key for alerts
+          GH_TOKEN: ${{ github.token }}
+        run: node push.mjs
       - name: Store on the live branch # one commit, replaced each time, so the project's history stays small
         run: |
-          mkdir /tmp/live && cp kalshi.json /tmp/live/ && { [ ! -s more.json ] || cp more.json /tmp/live/; } && cd /tmp/live
+          mkdir /tmp/live && cp kalshi.json /tmp/live/ && for f in more push push-state; do if [ -s $f.json ]; then cp $f.json /tmp/live/; fi; done && cd /tmp/live
           git init -q -b live && git add .
           git -c user.name="Edge board refresh" -c user.email="actions@users.noreply.github.com" commit -qm "Kalshi prices"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live

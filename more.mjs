@@ -62,6 +62,18 @@ const same = (x, y) => {
   return a.split(' ').some(w => w.length > 3 && !PLAIN.has(w) && B.has(w));
 };
 const dec = o => (o > 0 ? 1 + o / 100 : 1 + 100 / -o);
+// Win chances with the sportsbook's margin taken out. Long shots carry more of it, so every price is raised to the same power.
+const fair = (O, want = 1) => {
+  const p = O.map(o => 1 / dec(o));
+  if (p.reduce((a, b) => a + b, 0) <= want) return p;
+  let lo = 1,
+    hi = 5;
+  for (let i = 0; i < 40; i++) {
+    const k = (lo + hi) / 2;
+    p.reduce((s, x) => s + x ** k, 0) > want ? (lo = k) : (hi = k);
+  }
+  return p.map(x => x ** lo);
+};
 const okOdds = o => Number.isFinite(o) && Math.abs(o) >= 100;
 const num = v => (v == null || v === '' ? null : /^even$/i.test(v) ? 100 : +String(v).replace('+', ''));
 // ---- Kalshi ----
@@ -367,8 +379,9 @@ await Promise.all(
           if (kind === 'w' && L.length === 3 && ['A', 'H', 'T'].every(z => okOdds(O[z]))) {
             const s = ['A', 'H', 'T'].reduce((t, z) => t + 1 / dec(O[z]), 0);
             if (s > 1 && s < 1.3)
-              for (const z of ['A', 'H', 'T'])
-                Object.assign(row(e, part, 'w', z, 0), { dk: [O[z], null], dq: r3(1 / dec(O[z]) / s) });
+              ['A', 'H', 'T'].forEach((z, i, Z) =>
+                Object.assign(row(e, part, 'w', z, 0), { dk: [O[z], null], dq: r3(fair(Z.map(z => O[z]))[i]) }),
+              );
           }
           if (kind === 's' && L.length === 2 && okOdds(O.A) && okOdds(O.H)) {
             const f = L.find(p => p.current?.target?.value < 0);
@@ -378,7 +391,7 @@ await Promise.all(
       }),
     ),
 );
-const dkq = r => (r.dq != null ? r.dq : r.dk?.[1] != null ? r3(1 / dec(r.dk[0]) / (1 / dec(r.dk[0]) + 1 / dec(r.dk[1]))) : null);
+const dkq = r => (r.dq != null ? r.dq : r.dk?.[1] != null ? r3(fair(r.dk)[0]) : null);
 // [part, kind, team, line, Kalshi yes, Kalshi no, Kalshi middle, DraftKings yes, DraftKings no, DraftKings fair, Polymarket middle]
 const pack = r => [...r.k, ...(r.kal || [null, null, null]), r.dk?.[0] ?? null, r.dk?.[1] ?? null, dkq(r), r.pm ?? null];
 const mid = p => {
@@ -499,7 +512,7 @@ for (const [sp, S, path, slug, soccer] of MATCH)
               if (f === g) continue;
               e.k = x.date;
               e.s = x.status?.type?.state;
-              const o = c.odds?.find(o => /draft/i.test(o.provider?.name || '')),
+              const o = c.odds?.find(o => /draft/i.test(o?.provider?.name || '')),
                 p = z => num(o?.moneyline?.[z]?.close?.odds),
                 M = { A: p(f ? 'away' : 'home'), H: p(f ? 'home' : 'away'), T: p('draw') };
               if (e.s !== 'pre' || !o) break;
@@ -507,7 +520,9 @@ for (const [sp, S, path, slug, soccer] of MATCH)
               if (Z.every(z => okOdds(M[z]))) {
                 const s = Z.reduce((t, z) => t + 1 / dec(M[z]), 0);
                 if (s > 1 && s < 1.3)
-                  for (const z of Z) Object.assign(row(e, 'G', 'w', z, 0), { dk: [M[z], null], dq: r3(1 / dec(M[z]) / s) });
+                  Z.forEach((z, i) =>
+                    Object.assign(row(e, 'G', 'w', z, 0), { dk: [M[z], null], dq: r3(fair(Z.map(z => M[z]))[i]) }),
+                  );
               }
               const line = num(String(o.total?.over?.close?.line ?? '').replace(/^[ou]/i, '')),
                 v = [num(o.total?.over?.close?.odds), num(o.total?.under?.close?.odds)];
@@ -616,18 +631,9 @@ for (const [sp, name, S, dk] of FIELD)
       .sort((a, b) => a[2] - b[2]);
     for (const [t, M, end] of name ? E.slice(0, 1) : E.slice(0, 2)) {
       const P = F[dk]?.o || {},
-        raw = Object.entries(P).map(([n, o]) => [n, 1 / dec(o)]);
-      // a book's prices on a field add up to far more than 100%, and long shots carry most of it, so shrink them by a power
-      let pw = 1;
-      if (raw.length > 3 && raw.reduce((s, x) => s + x[1], 0) > 1) {
-        let lo = 1,
-          hi = 4;
-        const want = dk === 'cfb-final' ? 2 : 1;
-        for (let i = 0; i < 40; i++) {
-          pw = (lo + hi) / 2;
-          raw.reduce((s, x) => s + x[1] ** pw, 0) > want ? (lo = pw) : (hi = pw);
-        }
-      }
+        names = Object.keys(P),
+        fq = names.length > 3 ? fair(Object.values(P), dk === 'cfb-final' ? 2 : 1) : [],
+        raw = fq.length ? names.map((n, i) => [n, fq[i]]) : [];
       const used = new Set(),
         r = [];
       for (const m of M) {
@@ -639,7 +645,7 @@ for (const [sp, name, S, dk] of FIELD)
           );
         if (d) used.add(d[0]);
         if ((!q && !d) || (q && q[2] < 0.01 && !d)) continue;
-        r.push([who, 'w', '', 0, ...(q || [null, null, null]), d ? P[d[0]] : null, null, d ? r3(d[1] ** pw) : null, null]);
+        r.push([who, 'w', '', 0, ...(q || [null, null, null]), d ? P[d[0]] : null, null, d ? r3(d[1]) : null, null]);
       }
       matched[S] = `${used.size}/${raw.length}`;
       const title =
