@@ -24,11 +24,15 @@ function split(mu, line, sd, key) {
   }
   const t = w + p + l; return [w / t, p / t, l / t];
 }
-function solve(prob, line, sd, key) {
+// Books post the same few lines and prices over and over, so each answer is worked out once
+const memo = f => { const M = new Map(); return (...a) => { const k = a.join(); let v = M.get(k); if (v === undefined) M.set(k, v = f(...a)); return v } };
+const solve = memo((prob, line, sd, key) => {
+  // without key numbers only the half point matters: a whole-point shift in the line shifts the answer the same way
+  if (!key && Math.abs(line) >= 1) { const f = line % 1; return solve(prob, f, sd, key) - (line - f) }
   let lo = -line - 25, hi = -line + 25;
   for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2, [w, , l] = split(m, line, sd, key); w / (w + l) < prob ? lo = m : hi = m; }
   return (lo + hi) / 2;
-}
+});
 const SIGNAL = {ex: 1.5, mo: 1};
 const clip = x => Math.max(-1, Math.min(1, x));
 function prepare(D) {

@@ -2,9 +2,10 @@ name: Refresh the odds
 on:
   schedule:
     - cron: '47 14 * * *' # 7:47 AM Denver in winter, 8:47 AM in summer, after the expert picks arrive
+    - cron: '17 23 * * *' # 4:17 PM Denver in winter, 5:17 PM in summer, before the evening games
   push:
     branches: [main]
-    paths: [extras.json]
+    paths: [extras.json, index.html, app.js, engine.js, update.mjs] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -26,6 +27,7 @@ jobs:
       - run: node update.mjs
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          EXTRA: ${{ github.event.schedule == '17 23 * * *' && '1' || '0' }}
           MERGE_ONLY: ${{ github.event_name == 'push' && '1' || '0' }}
       - name: Save the new odds
         run: |

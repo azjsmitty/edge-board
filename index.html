@@ -1,5 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Edge board</title>
+<meta name="description" content="The best odds across sportsbooks, the top 10 bets of the day, and what the experts are picking.">
+<meta property="og:title" content="Edge board"><meta property="og:description" content="The best odds across sportsbooks, the top 10 bets of the day, and what the experts are picking.">
+<meta name="theme-color" content="#04060f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2304060f' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23ffe14a' d='M6 6h20v11l-9 9H6z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Saira+Semi+Condensed:wght@400;600;800&display=swap">
 <style>
@@ -14,7 +19,7 @@ button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:va
 :focus-visible{outline:3px solid light-dark(#0d1238,#ffd93b);outline-offset:2px}a{color:inherit}
 .row{display:flex;gap:8px;overflow-x:auto;padding:4px;margin:-4px;scrollbar-width:none}.row button{flex:none;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
-html,body{background:#04060f;color-scheme:dark}</style></head><body>
+html,body{background:#04060f;color-scheme:dark}</style></head><body class="wait">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="foot" viewBox="0 0 24 24"><path d="M1.5 12Q12 .5 22.5 12 12 23.5 1.5 12Z" fill="currentColor"/><path d="M7.5 12h9M9.5 10v4M12 10v4M14.5 10v4" stroke="var(--cut)" stroke-width="1.4"/></symbol>
 <symbol id="hoop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor"/><path d="M12 1.5v21M1.5 12h21M4.6 4.6Q11 12 4.6 19.4M19.4 4.6Q13 12 19.4 19.4" stroke="var(--cut)" stroke-width="1.4" fill="none"/></symbol>
@@ -36,8 +41,8 @@ nav .links{display:flex;overflow-x:auto;scrollbar-width:none;gap:20px}nav a[hidd
 #top .add{background:#fff;color:#0d1238;border:0;font-weight:600;min-height:47px}#top .buy{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
 @media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}#balls{max-width:330px;gap:5px}.facts{gap:4px 24px}nav .links{width:100%}}
 </style>
-<nav><div class="in" style="width:min(90vw,calc(100vw - 32px))"><h1>Edge board</h1><span id="pulse" class="off" hidden></span><div class="links"><a href="#ten">Top 10</a><a href="#ten" data-who="live">Live</a><a href="#ten" data-who="fan">FanDuel</a><a href="#picks">All bets</a><a href="#hot" hidden>Hot hands</a><a href="#money" hidden>Public money</a><a href="#games">Games</a><a href="#check">Check a price</a><a href="#record">Record</a></div></div></nav>
-<div id="tick" aria-hidden="true"></div>
+<nav><div class="in" style="width:min(90vw,calc(100vw - 32px))"><h1>Edge board</h1><span id="pulse" class="off">Connecting</span><div class="links"><a href="#ten">Top 10</a><a href="#ten" data-who="live">Live</a><a href="#ten" data-who="fan">FanDuel</a><a href="#picks">All bets</a><a href="#hot">Hot hands</a><a href="#money">Public money</a><a href="#games">Games</a><a href="#check">Check a price</a><a href="#record">Record</a></div></div></nav>
+<div id="tick" aria-hidden="true" class="none"><p>Loading live scores and lines</p></div>
 <header id="top" class="band"><div class="in">
 <div class="row" id="sports" aria-label="Sport"></div><div class="row" id="days" aria-label="Day" style="margin-top:6px"></div>
 <div class="hero"><div><p class="dim" id="lk">Lock of the day</p><p id="pick">Loading odds…</p><div id="lockbody"></div></div>
@@ -157,5 +162,19 @@ footer{background:#04060f!important;border-top:1px solid var(--edge)}
 input[type=range]{accent-color:var(--flag)}
 #top::before{left:-60%;right:-60%;bottom:0;height:900px;transform:perspective(520px) rotateX(72deg);-webkit-mask-image:linear-gradient(transparent 5%,#000 80%);mask-image:linear-gradient(transparent 5%,#000 80%)}
 @media(max-width:700px){#top::before{height:700px}.tm{font-size:14px;letter-spacing:-.02em;overflow-wrap:normal;word-break:normal;hyphens:none}}
+
+/* smooth running: nothing here repaints while the page sits still */
+.wait section,.wait footer{display:none}.wait #top{min-height:calc(100vh - 100px)}#sports,#days{min-height:52px}.hero{align-items:start}#balls{min-height:0}
+button,a,summary,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#balls .on{filter:none;border-radius:50%;box-shadow:0 0 9px #ffe14a59}#balls.boot .on{animation-name:lit2}@keyframes lit2{0%{opacity:.15;transform:scale(.55)}60%{opacity:1;transform:scale(1.12)}}
+#top::before{animation:run2 7s linear infinite}@keyframes run2{from{transform:perspective(520px) rotateX(72deg)}to{transform:perspective(520px) rotateX(72deg) translateY(74px)}}
+@media(max-width:700px){.game{content-visibility:auto;contain-intrinsic-size:auto 238px}}
+@media(max-width:700px),(hover:none){#top::before{animation:none}nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:#04060f}#slip{-webkit-backdrop-filter:none;backdrop-filter:none;background:#0a1129;box-shadow:0 -1px 0 var(--edge)}}
+#pulse{position:relative;min-width:168px;padding-left:20px}#pulse::before,#pulse::after{content:"";position:absolute;left:3px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--flag);animation:none}#pulse::after{animation:beat2 1.8s ease-out infinite}#pulse.off::before{background:#6b77ad}#pulse.off::after{display:none}@keyframes beat2{from{transform:none;opacity:.6}to{transform:scale(2.6);opacity:0}}
+#tick{min-height:42px}#tick p{padding:9px max(5vw,16px);color:var(--dim)}#tick div{will-change:transform}#tick .dup{will-change:auto}.sbox{contain:content}
+@media (prefers-reduced-motion:reduce){#pulse::after,#top::before{animation:none!important}}
+@media(max-width:700px){html{scroll-behavior:auto}.gg{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}}
+@media(max-width:380px){.gg{padding:8px;gap:5px}.tm{font-size:13px;letter-spacing:-.04em}.facts{gap:4px 16px}.facts b{font-size:26px}}
+@media(max-width:380px){.cell span{font-size:12px}nav h1{font-size:21px}#pulse{min-width:0;font-size:14px}}
 </style>
 <script src="engine.js"></script><script src="app.js"></script></body></html>

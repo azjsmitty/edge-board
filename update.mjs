@@ -63,7 +63,10 @@ for (const h of D.history) if (h.r === 'Pending' && h.k && new Date(h.k) < NOW -
 
 // 3. Spend this month's credits evenly: sports playing in the next day first, then the ones with the oldest odds
 const d = new Date(NOW), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)) / DAY - Math.floor(NOW / DAY);
-let budget = left == null ? 15 : Math.min(left, Math.max(COST * 2, Math.floor(left / days))), ok = 0;
+// The afternoon run is a bonus: it only spends what is left after setting aside a morning's worth for every other day of the month.
+const EXTRA = process.env.EXTRA === '1', SET_ASIDE = 18;
+let budget = EXTRA ? Math.min(COST * plan.length, (left ?? 0) - SET_ASIDE * (days - 1)) : left == null ? 15 : Math.min(left, Math.max(COST * 2, Math.floor(left / days))), ok = 0;
+if (EXTRA && budget < COST) { console.log('No spare credits today, so the morning odds stay.'); process.exit(0) }
 plan.sort((a, b) => b.today - a.today || a.stamp - b.stamp);
 for (const p of plan) {
   if (budget < COST) { console.log(`Saved credits: kept older odds for ${p.sp}`); continue }
@@ -72,7 +75,8 @@ for (const p of plan) {
     budget -= COST;
     const n = g => ['spread', 'ml', 'total'].reduce((t, m) => Math.max(t, g[m].filter(Boolean).length), 0);
     const G = R.map(e => toGame(p.sp, e)).filter(g => n(g) >= 3).sort((a, b) => a.k < b.k ? -1 : 1).slice(0, 60);
-    D.games = D.games.filter(g => g.sp !== p.sp).concat(G); D.stamps[p.sp] = ['The Odds API', new Date(NOW).toISOString()]; ok++;
+    D.games = D.games.filter(g => g.sp !== p.sp || new Date(g.k) <= NOW && !G.some(x => x.id === g.id)).concat(G); // games under way stay, so the lock can be followed live
+    D.stamps[p.sp] = ['The Odds API', new Date(NOW).toISOString()]; ok++;
     console.log(`${p.sp}: ${G.length} games`);
   } catch (e) { console.error(e.message) }
 }
