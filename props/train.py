@@ -9,11 +9,13 @@ def fit(X, y):
     return dict(f=list(X.columns), m=[round(float(v), 6) for v in m], s=[round(float(v), 6) for v in s], w=[round(float(v), 6) for v in g.coef_], b=round(float(g.intercept_), 6))
 DATA = {'NFL': (lambda: nfl_build(nfl_load(fs('nflp'), GAMES)), 2025), 'NBA': (lambda: nba_build(nba_load(fs('nbap'))), 2026), 'NHL': (lambda: nhl_build(nhl_load(fs('nhlp'))), 2026)}
 BASE = {'NFL': 25, 'NBA': 35, 'NHL': 50}; out = {}
+ONLY = sys.argv[3:]; out = json.load(open('props-model.json')) if ONLY else out
 for sp, (load, cut) in DATA.items():
+    if ONLY and sp not in ONLY: continue
     F = load(); fx, SEL = SPORT[sp]; out[sp] = {}; F.to_pickle(f'/tmp/{sp}.pkl')
     for s, sel in SEL.items():
         d = F[sel(F)]
-        if s in ('pyd', 'ptd', 'cmp', 'att', 'int'): d = d[d.y_att >= 8]
+        if s in ('pyd', 'ptd', 'cmp', 'att'): d = d[d.y_att >= 8]
         tr, te = d[d.season < cut], d[d.season >= cut]; mu = predict(fit(fx(tr, s), tr['y_' + s]), fx(te, s)); y = te['y_' + s].to_numpy(); v = float(max(1.02, ((y - mu) ** 2).sum() / mu.sum()))
         cal = {}; 
         for k in (.5, .7, .85, 1, 1.2, 1.45, 1.8):

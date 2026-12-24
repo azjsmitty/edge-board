@@ -8,7 +8,7 @@ on:
     - cron: '47 14 * * *' # a second chance at the morning refresh; due.mjs stops it from running twice
   push:
     branches: [main]
-    paths: [extras.json, claude-picks.json, wake.txt, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, paper.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
+    paths: [extras.json, claude-picks.json, wake.txt, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props/**, epl.mjs, paper.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
   workflow_dispatch: # the "Run workflow" button
 permissions:
   contents: write
@@ -59,15 +59,18 @@ jobs:
           MERGE_ONLY: ${{ steps.mode.outputs.mode == 'odds' && '0' || '1' }}
       - run: node players.mjs # box scores, injuries, rosters and weather
         continue-on-error: true
+      - run: node epl.mjs # Premier League shots and past seasons
+        continue-on-error: true
       - run: node model.mjs # our own projections; the site still goes out if this fails
         continue-on-error: true
-      - run: node props.mjs # player projections
+      - name: Player projections
         continue-on-error: true
+        run: pip install -q pandas numpy && python3 props/serve.py
       - run: node paper.mjs # locks and settles Claude's $100 pretend bets
         continue-on-error: true
       - name: Save the new odds
         run: |
-          for f in data lines model results stats today players mine; do [ -f $f.json ] && git add $f.json; done
+          for f in data lines model results stats today players mine epl; do [ -f $f.json ] && git add $f.json; done
           git diff --cached --quiet || git commit -m "Refresh odds"
           git pull -q --rebase && git push
       - name: Build the site # the version tag stops browsers from mixing old and new files

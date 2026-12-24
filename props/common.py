@@ -24,11 +24,12 @@ def nfl_build(P, only_future=False):
     P = P.sort_values(['fut', 't'], kind='stable'); X0 = P[NFL].clip(lower=0).to_numpy(float); P = P.reset_index(drop=True)
     ph = {h: {} for h in NH}; tm = {}; al = {}; al2 = {}; sh = {}; cnt = defaultdict(int); cur = defaultdict(int); qb = {}; ro = defaultdict(dict); last = {}; wk = defaultdict(int); rows = []; I = {c: i for i, c in enumerate(NFL)}
     for (fut, t), W in P.groupby(['fut', 't'], sort=True):
-        X = X0[W.index]; ts = W.groupby('team')[NFL].sum(); gone = {}
+        X = X0[W.index]; ts = W.groupby('team')[NFL].sum(); gone = {}; share = {}
         for team, g in W.groupby('team'):
             here = set(g.player_id); mt = mc = 0
             for pid, lw in ro[team].items():
                 if pid not in here and wk[team] - lw <= 5 and pid in sh: mt += sh[pid][0][0] / sh[pid][1]; mc += sh[pid][0][1] / sh[pid][1]
+            S = [(sh[k][0] / sh[k][1], pos) for k, pos in zip(g.player_id, g.position) if k in sh]; share[team] = (sum(s[1] for s, _ in S), sum(s[0] for s, _ in S), sum(s[1] for s, p in S if p in ('RB', 'FB')), max([s[1] for s, p in S if p in ('RB', 'FB')] or [0]))
             q = g[g.position == 'QB'] if fut else g.loc[[g['att'].idxmax()]]; gone[team] = (mt, mc, q.player_id.iloc[0] if len(q) and (fut or q['att'].iloc[0] >= 8) else None)
         for i, r in enumerate(W.itertuples()):
             k = r.player_id
@@ -38,7 +39,7 @@ def nfl_build(P, only_future=False):
                 v, n = ph[h][k]; f.update({f'{c}_{h}': z for c, z in zip(NFL, v / n)})
             v, n = al[r.opp]; f.update({'A_' + c: z for c, z in zip(NFL, v / n)}); v, n = tm[r.team]; f.update({'T_' + c: z for c, z in zip(NFL, v / n)})
             v, n = al2.get((r.opp, r.position), (np.full(len(NFL), np.nan), 1)); f.update({'P_' + c: z for c, z in zip(NFL, v / n)})
-            f['mt'], f['mc'], q = gone[r.team]; f['qya'] = (qb[q][0][0] + 1400) / (qb[q][0][1] + 200) if q in qb else 6.6
+            f['mt'], f['mc'], q = gone[r.team]; s = sh[k][0] / sh[k][1]; c = share[r.team]; f['tsh'], f['csh'] = s; f['cav'], f['tav'], f['rav'], f['rtop'] = c; f['qya'] = (qb[q][0][0] + 1400) / (qb[q][0][1] + 200) if q in qb else 6.6
             f.update({'y_' + c: z for c, z in zip(NFL, X[i])}); rows.append(f)
         if fut: continue
         for i, r in enumerate(W.itertuples()):
@@ -53,12 +54,12 @@ def nfl_build(P, only_future=False):
             x = X0[g.index].sum(0); o = g.opp.iloc[0]; up(tm, team, x, 8); up(al, o, x, 10); wk[team] += 1
             for pos, gg in g.groupby('position'): up(al2, (o, pos), X0[gg.index].sum(0), 10)
     F = pd.DataFrame(rows); return F[F.gap < 110] if len(F) else F
-NSEL = dict(pyd=lambda d: (d.pos == 'QB') & (d.att_3 >= 15), ryd=lambda d: d.carries_8 >= 3.5, rcy=lambda d: d.targets_8 >= 2, rec=lambda d: d.targets_8 >= 2, td=lambda d: d.carries_8 + d.targets_8 >= 2, rry=lambda d: (d.pos == 'RB') & (d.carries_8 >= 3.5))
+NSEL = dict(pyd=lambda d: (d.pos == 'QB') & (np.maximum(d.att_3, d.att_25) >= 15), carries=lambda d: d.carries_8 >= 3.5, ryd=lambda d: d.carries_8 >= 3.5, rcy=lambda d: d.targets_8 >= 2, rec=lambda d: d.targets_8 >= 2, td=lambda d: d.carries_8 + d.targets_8 >= 2, rry=lambda d: (d.pos == 'RB') & (d.carries_8 >= 3.5))
 for s in ('ptd', 'cmp', 'att'): NSEL[s] = NSEL['pyd']
 def nfl_x(d, s):
     X = {}; e = .05 if s in ('td', 'ptd', 'int') else 1
     for h in NH: X[f's{h}'] = L(d[f'{s}_{h}'], e)
-    o = dict(ryd='carries', rcy='targets', rec='targets').get(s) or ('att' if s in ('pyd', 'ptd', 'cmp', 'att', 'int') else None)
+    o = dict(carries='carries', ryd='carries', rcy='targets', rec='targets').get(s) or ('att' if s in ('pyd', 'ptd', 'cmp', 'att', 'int') else None)
     if o:
         for h in NH: X[f'o{h}'] = L(d[f'{o}_{h}'])
     else:
@@ -67,6 +68,8 @@ def nfl_x(d, s):
     X['imp'] = np.log(d.imp.clip(8, 40)); X['sp'] = d.sp / 10; X['tot'] = np.log(d.tot); X['home'] = d.home; X['al'] = L(d['A_' + s], 1); X['alp'] = L(d['P_' + s].fillna(d['A_' + s] / 3), 1)
     X['mt'] = d.mt; X['mc'] = d.mc; X['wind'] = np.clip(d.wind - 8, 0, 14) / 10 * (1 - d.dome); X['dome'] = d.dome; X['qya'] = d.qya - 7
     for p in ('RB', 'TE', 'QB'): X[p] = (d.pos == p) * 1.
+    # how today's work splits among the players who are healthy, and whether he is now the lead back
+    rb = d.pos.isin(['RB', 'FB']) * 1.; lead = rb * (d.csh >= d.rtop - 1e-9); X['cs'] = L(d.T_carries * d.csh / np.maximum(d.cav, .3)); X['ts'] = L(d.T_targets * d.tsh / np.maximum(d.tav, .3)); X['lead'] = lead; X['leadmc'] = lead * d.mc; X['rs'] = rb * d.csh / np.maximum(d.rav, .1); X['rslog'] = rb * L(d.csh / np.maximum(d.rav, .1), .05)
     X['ns'] = np.minimum(d.ns, 8) / 8; X['rbmc'] = X['RB'] * d.mc
     return pd.DataFrame(X).fillna(0).astype(float)
 
