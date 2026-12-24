@@ -37,6 +37,19 @@ for (const b of P.bets) {
   await closing(b);
 }
 
+let MB = null;
+if ((C.bets || []).some(c => c.m === 'x'))
+  try {
+    MB = process.env.MORE_FILE
+      ? read(process.env.MORE_FILE, null)
+      : await (
+          await fetch('https://raw.githubusercontent.com/azjsmitty/edge-board/live/more.json', {
+            signal: AbortSignal.timeout(20000),
+          })
+        ).json();
+  } catch (e) {
+    console.log('The extra bets did not load');
+  }
 let KP = null;
 if ((C.bets || []).some(c => c.m === 'prop' && !P.bets.some(b => b.id === c.id && b.who === c.who && b.stat === c.stat)))
   try {
@@ -51,18 +64,74 @@ if ((C.bets || []).some(c => c.m === 'prop' && !P.bets.some(b => b.id === c.id &
     console.log('Kalshi prices did not load');
   }
 const kodds = c => {
-  const d = 1 / (c + 0.07 * c * (1 - c));
+  const n = Math.max(1, Math.round(100 / c)), // contracts for $100, with the fee rounded up to a cent
+    d = 1 / (c + Math.ceil(7 * n * c * (1 - c) - 1e-7) / 100 / n);
   return Math.round(d >= 2 ? (d - 1) * 100 : -100 / (d - 1));
 }; // Kalshi's price after its fee, as American odds
 // side: 0 away or over, 1 home or under, 2 draw. line is from the picked side's view, as a bettor reads it.
 let n = 0;
 P.no = [];
 for (const c of C.bets || []) {
-  if (P.bets.some(b => b.id === c.id && b.m === c.m && (c.m !== 'prop' || (b.who === c.who && b.stat === c.stat)))) continue;
+  if (
+    P.bets.some(
+      b =>
+        b.id === c.id &&
+        b.m === c.m &&
+        (c.m !== 'prop' || (b.who === c.who && b.stat === c.stat)) &&
+        (c.m !== 'x' || (String(b.x) === String(c.x) && b.side === c.side)),
+    )
+  )
+    continue;
   const no = why => {
     P.no.push([c.id, c.m, why]);
     console.log(`Not placed, ${c.id} ${c.m}: ${why}`);
   };
+  if (c.m === 'x') {
+    // halves, quarters, team totals, other sports and futures, at the price in more.json right now
+    const e = MB?.ev?.find(e => e.id === c.id),
+      r = e?.r.find(r => String(r.slice(0, 4)) === String(c.x)),
+      kal = c.book === 'Kalshi',
+      now = r && (kal ? (c.side ? r[5] : r[4]) : c.side ? r[8] : r[7]);
+    if (!r) no('that bet is not listed now');
+    else if (e.k && new Date(e.k) <= NOW) no('already started');
+    else if (now == null || (kal ? Math.abs(now - c.cents / 100) > 0.0151 : now !== c.odds))
+      no(`${c.book} shows ${now ?? 'no price'}`);
+    else if (!(c.conf > 0 && c.conf < 1) || !c.why || !c.p) no('needs a name, a confidence and a reason');
+    else {
+      const g = e.t === 'part' && D.games.find(g => g.id === c.id),
+        u =
+          g &&
+          (Q.up?.[g.sp] || []).find(
+            u => Math.abs(new Date(u.k) - new Date(g.k)) < DAY / 2 && same(u.an, g.an) && same(u.hn, g.hn),
+          );
+      if (e.t === 'part' && !u) {
+        no('could not be matched to a final score');
+        continue;
+      }
+      P.bets.push({
+        id: e.id,
+        sp: e.sp,
+        k: e.k || e.d + 'T23:00Z',
+        g: e.t === 'field' ? e.n : e.t === 'part' ? `${e.a} at ${e.h}` : `${e.a} vs ${e.h}`,
+        p: String(c.p).slice(0, 120),
+        m: 'x',
+        x: c.x,
+        side: c.side,
+        line: c.x[3],
+        odds: kal ? kodds(now) : now,
+        ...(kal ? { cents: Math.round(now * 100) } : {}),
+        book: c.book,
+        q: c.conf,
+        t: new Date(NOW).toISOString(),
+        at: MB.made,
+        ...(u ? { A: u.a, H: u.h, ev: u.id } : {}),
+        ...(e.t === 'field' ? { f: 1 } : e.t === 'match' ? { o: 1 } : {}),
+        why: String(c.why).slice(0, 500),
+      });
+      n++;
+    }
+    continue;
+  }
   const g = D.games.find(g => g.id === c.id),
     i = D.books.indexOf(c.book),
     at = g && +new Date(g.k);

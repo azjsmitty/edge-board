@@ -1,12 +1,14 @@
 """Score projections for every game on the board, from ratings that carry over between seasons.
   python games.py            makes projections (run by the site's refresh after model.mjs; updates model.json)
-  python games.py train      re-tunes everything and writes games-model.json (by hand, now and then)
+  python games.py train      re-tunes the ratings that learn from scores (by hand, now and then). Then run tests/history/projections.py,
+                             which adds the ratings that learn from past closing lines and sets the final weights
 Tuned on older seasons and tested on the two latest, which the tuning never saw. Every number for a game uses earlier games only."""
 import json, os, sys, time, re, warnings; warnings.filterwarnings('ignore')
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np, pandas as pd, math
 from collections import defaultdict
 from fetch import pull, read, ROOT, S, N, key, ts
+from lines import lrate, past
 TRAIN = len(sys.argv) > 1 and sys.argv[1] == 'train'; NOW = pd.Timestamp.now(tz='UTC'); FALL = NOW.year if NOW.month >= 8 else NOW.year - 1
 WIN = FALL + 1  # winter sports are named for the year they end
 CF = 'https://raw.githubusercontent.com/sportsdataverse/cfbfastR-data/main/schedules/csv/'
@@ -63,7 +65,7 @@ def topup(d, sp, season):  # finals from the last day or two that the archives d
 
 def nfl():
     G = pd.read_csv(grab(N + 'schedules/games.csv', 'games.csv'), low_memory=False); G = G[G.season >= (2010 if TRAIN else FALL - 6)]; fx = {'LA': 'LAR', 'STL': 'LAR', 'SD': 'LAC', 'OAK': 'LV'}; G = G.replace({'home_team': fx, 'away_team': fx}); up = {int(u['id']): (g, u) for g, u in coming('NFL')}
-    G = G[G.home_score.notna() | G.espn.isin(up)].sort_values('gameday', kind='stable'); d = base(date=G.gameday, season=G.season, week=G.week, h=G.home_team, a=G.away_team, hs=G.home_score, as_=G.away_score, n=(G.location == 'Neutral') * 1, line=-G.spread_line, hq=G.home_qb_id, aq=G.away_qb_id, hr=G.home_rest, ar=G.away_rest, wind=G.wind, dome=G.roof.isin(['dome', 'closed']) * 1, eid=G.espn).reset_index(drop=True)
+    G = G[G.home_score.notna() | G.espn.isin(up)].sort_values('gameday', kind='stable'); d = base(date=G.gameday, season=G.season, week=G.week, h=G.home_team, a=G.away_team, hs=G.home_score, as_=G.away_score, n=(G.location == 'Neutral') * 1, line=-G.spread_line, tline=G.total_line, hq=G.home_qb_id, aq=G.away_qb_id, hr=G.home_rest, ar=G.away_rest, wind=G.wind, dome=G.roof.isin(['dome', 'closed']) * 1, eid=G.espn).reset_index(drop=True)
     T = pd.concat([pd.read_csv(grab(f'{N}stats_team/stats_team_week_{y}.csv', f'nflt_{y}.csv')) for y in range(2019 if TRAIN else FALL - 3, FALL + 1)]); T['team'] = T.team.replace(fx); T['e'] = T.passing_epa.fillna(0) + T.rushing_epa.fillna(0); T['p'] = T.passing_epa.fillna(0); T = T.drop_duplicates(['season', 'week', 'team'])
     for s in 'ha':
         j = d[['season', 'week', s]].rename(columns={s: 'team'}).merge(T[['season', 'week', 'team', 'e', 'p']], on=['season', 'week', 'team'], how='left'); d[s + 'e'] = j.e.values; d[s + 'p'] = j.p.values
@@ -166,6 +168,19 @@ def epl():
     def second(d, p): M, TT, Cn = rate(d, p); one = np.ones(len(d)); return np.c_[M], np.c_[TT], 0, Cn, {}
     return d, meta, second
 LOAD = {'NFL': nfl, 'NBA': nba, 'NHL': nhl, 'College football': college('College football'), 'College basketball': college('College basketball'), 'Premier League': epl}; GOALS = {'NHL', 'Premier League'}
+_SOC = []
+def implied(oa, od, oh):
+    """The goal margin and total that best fit a bookmaker's three prices."""
+    if not _SOC: _SOC.extend([(m / 20, t / 10, soccer(m / 20, t / 10, 1.09)) for m in range(-60, 61) for t in range(18, 45)]); _SOC.append(np.array([g[2] for g in _SOC]))
+    p = 1 / np.array([oa, od, oh], float)
+    if not np.isfinite(p).all(): return np.nan, np.nan
+    k = int(np.argmin(((_SOC[-1] - p / p.sum()) ** 2).sum(1))); return _SOC[k][0], _SOC[k][1]
+def learned(sp, d, lp):
+    """Margin and total from the ratings that learn from past closing lines (lines.py)."""
+    if sp == 'NFL': L, T = d.line.to_numpy(float).copy(), d.tline.to_numpy(float).copy()
+    elif sp == 'Premier League': L, T = np.array([implied(*x) for x in zip(d.oa, d.od, d.oh)]).T
+    else: L, T = past(sp, d)
+    return lrate(d, L, T, **lp)
 def cdf(z): return .5 * (1 + math.erf(z / math.sqrt(2)))
 def soccer(m, t, draw=1.0):
     h, a = max(.2, (t - m) / 2), max(.2, (t + m) / 2); po = lambda l: [math.exp(-l) * l ** k / math.factorial(k) for k in range(13)]; x, y = po(a), po(h); w = sum(x[i] * y[j] for i in range(13) for j in range(i)); d = sum(p * q for p, q in zip(x, y)); l = 1 - w - d; D_ = d * draw; r = (1 - D_) / (1 - d); return w * r, D_, l * r
@@ -200,7 +215,9 @@ else:
         if sp not in LOAD or sp not in MOD: continue
         t0 = time.time()
         try:
-            m = MOD[sp]; d, meta, second = LOAD[sp](); FM, FT, c, C, info = second(d, m['p']); wm, wt = np.array(m['wm']), np.array(m['wt']); pm, pt = FM @ wm, FT @ wt + c; n = 0
+            m = MOD[sp]; d, meta, second = LOAD[sp](); FM, FT, c, C, info = second(d, m['p'])
+            if 'lp' in m: LM, LT = learned(sp, d, m['lp']); FM, FT = np.c_[FM, LM], np.c_[FT, LT - c]
+            wm, wt = np.array(m['wm']), np.array(m['wt']); pm, pt = FM @ wm, FT @ wt + c; n = 0
             for i, gid in meta.items():
                 if min(C[d.a[i]], C[d.h[i]]) < (2 if sp == 'NFL' else 4) and sp != 'Premier League': J['games'].pop(gid, None); continue
                 mm, tt = float(pm[i]), float(pt[i]); g = ids[gid]; o = J['games'].get(gid, {}); y = dict(o.get('y') or {}); r = {'a': round(max(.1, (tt + mm) / 2), 1), 'h': round(max(.1, (tt - mm) / 2), 1)}

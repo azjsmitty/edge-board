@@ -8,6 +8,7 @@ const NAMES = {
     epl: 'Premier League history',
     model: 'Team ratings',
     props: 'Game and player projections',
+    lines: 'Past closing lines',
     train: 'Weekly retraining',
     paper: 'Claude’s $100 bets',
     grade: 'Grading our picks',

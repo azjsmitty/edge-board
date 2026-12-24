@@ -4,13 +4,14 @@ import common
 s = serve(8331)
 K = open(FIX + '/kalshi.json').read(); M = open(FIX + '/more.json').read()
 t0 = datetime.datetime.fromisoformat(json.loads(K)['made'].replace('Z', '+00:00')) + datetime.timedelta(minutes=5)
-SHOT = os.environ.get('SHOT')
+SHOT = os.environ.get('SHOT'); FUT = next(e for e in json.loads(M)['ev'] if e['t'] == 'field' and e['n'] == 'NBA champion')
 def rt(r):
     u = r.request.url; H = {'access-control-allow-origin': '*'}
     if 'localhost' in u: local(r)
     elif 'live/kalshi.json' in u: r.fulfill(body=K, content_type='application/json', headers=H)
     elif 'live/more.json' in u: r.fulfill(body=M, content_type='application/json', headers=H)
     elif 'live/push.json' in u: r.fulfill(json={'pk': 'BEZsc1PcnK2IZb7YpNlPSeM0UH2lBzOlihwxnYVte0BZn89sbe9XT5EoFCw7aXDlZds6VJI5jNw87Kv8FwdDmuk', 'made': '2026-12-24T00:00:00Z', 'on': []}, headers=H)
+    elif 'live/settled.json' in u: r.fulfill(json={'r': {FUT['id']: {'w|' + FUT['r'][0][0]: 1}}}, headers=H)
     elif 'scoreboard' in u: r.fulfill(json={'events': []}, headers=H)
     else: r.abort()
 def run(w):
@@ -38,6 +39,9 @@ def run(w):
     nav('more'); ck(f'{w} other sports', g.locator('#mlist .me').count() >= 5 and clean(g.inner_text('#more')), g.inner_text('#more')[:200]); shot('more'); cut('more'); wide()
     if g.locator('#msports button').count() > 1: g.locator('#msports button').nth(1).click(); g.clock.run_for(100); ck(f'{w} one sport', g.locator('#mlist .me').count() >= 1)
     nav('fut'); ck(f'{w} futures', g.locator('#flist .me').count() > 10 and clean(g.inner_text('#fut'))); shot('fut'); cut('futures'); wide()
+    g.locator('#flist .me', has_text='NBA champion').locator('.lk').first.click(); g.locator('#dlg [data-took]').click(); g.fill('#to', '40'); g.fill('#tm', '1'); m = g.inner_text('#tmsg'); ck(f'{w} fee rounded up on a small bet', '$1.38' in m, m)  # 3 contracts at 40 cents: the fee is 5.04 cents, so 6. Without rounding up it would say $1.40
+    g.locator('#tform .main').click(); g.clock.run_for(130000); g.wait_for_timeout(500); nav('my'); ck(f'{w} future settles from Kalshi', 'NBA champion' in g.inner_text('#mydone') and '+$' in g.inner_text('#mydone'), g.inner_text('#my')[:400]); g.locator('#mydone [data-set]').first.click(); g.locator('#mydone [data-set]').first.click()
+    nav('ten'); ck(f'{w} top 10 clean', clean(g.inner_text('#ten')) and g.locator('#tenlist .pick').count() == 10); shot('ten'); wide()
     nav('players'); ck(f'{w} props clean', clean(g.inner_text('#players')) and 'DraftKings' in g.inner_text('#players')); shot('props'); wide()
     # a same-game parlay
     g.locator('#pstats button', has_text='Passing yards').click(); g.clock.run_for(100)
@@ -52,7 +56,7 @@ def run(w):
       const a=joint([P(r,0,.5),P(c,0,.4)]),b=joint([P(r,0,.5),P(c,1,.6)]);return {sum:a+b,help:a>.5*.4,same:joint([S(1,.5),{...S(1,.62),m:'ml',line:0}]),opp:joint([S(0,.5),{...S(1,.5),m:'ml'}])}}""")
     ck(f'{w} joint sums', abs(x['sum'] - .5) < .01, x); ck(f'{w} joint helps', x['help'], x); ck(f'{w} spread inside moneyline', abs(x['same'] - .5) < .01, x); ck(f'{w} opposite sides', x['opp'] < .01, x)
     ck(f'{w} half settles', g.evaluate("""()=>{const A={score:'20',linescores:[{value:7},{value:3},{value:0},{value:10}]},H={score:'17',linescores:[{value:0},{value:14},{value:3},{value:0}]},f=(x,side=0,sp='NFL')=>partEdge({x,side,sp},A,H);
-      return f(['1H','w','A',0])<0&&f(['1H','s','H',-3.5])>0&&f(['1H','s','H',-4.5])<0&&f(['1Q','t','',7.5],1)>0&&f(['G','tt','A',20.5])<0&&f(['4Q','w','T',0])<0&&f(['2H','t','',20.5])==null}"""))
+      return f(['1H','w','A',0])<0&&f(['1H','s','H',-3.5])>0&&f(['1H','s','H',-4.5])<0&&f(['1Q','t','',7.5],1)>0&&f(['G','tt','A',20.5])<0&&f(['4Q','w','T',0])<0&&f(['2H','t','',20.5])<0&&f(['2H','t','',12.5])>0}"""))
     ck(f'{w} no overflow', g.evaluate('document.documentElement.scrollWidth') <= w)
 def iphone():
     g = b.new_context(viewport={'width': 390, 'height': 844}, user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1').new_page(); g.route('**/*', rt); g.goto('http://localhost:8331/'); g.wait_for_timeout(900)

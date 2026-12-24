@@ -1,4 +1,6 @@
 // Settles bets from final scores and box scores, and compares them with the closing price. Used for Claude's bets (paper.mjs) and our picks (grade.mjs).
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { DAY, NOW, read } from './shared.mjs';
 const R = read('results.json', {}),
   X = read('stats.json', { games: {}, names: {} }),
@@ -86,12 +88,61 @@ async function onField(b) {
   const n = W[nick(b.who || '')];
   return n > 0 ? 1 : 0;
 }
+// Halves, quarters, team totals, other sports and futures use the page's own rules (js/periods.js)
+const PG = vm.createContext({});
+vm.runInContext(readFileSync(new URL('./js/periods.js', import.meta.url), 'utf8'), PG);
+let KALS;
+async function results() {
+  if (KALS !== undefined) return KALS;
+  try {
+    KALS = process.env.SETTLED_FILE
+      ? read(process.env.SETTLED_FILE, null)
+      : await (
+          await fetch('https://raw.githubusercontent.com/azjsmitty/edge-board/live/settled.json', {
+            signal: AbortSignal.timeout(20000),
+          })
+        ).json();
+  } catch {
+    KALS = null;
+  }
+  return KALS;
+}
+const FINAL = new Map();
+async function finals(sp, ev) {
+  if (!FINAL.has(ev))
+    FINAL.set(
+      ev,
+      fetch(`${process.env.ESPN_BASE || 'https://site.api.espn.com/apis/site/v2/sports/'}${PATH[sp]}/summary?event=${ev}`, {
+        signal: AbortSignal.timeout(20000),
+      })
+        .then(r => r.json())
+        .then(j => j.header?.competitions?.[0])
+        .catch(() => null),
+    );
+  return FINAL.get(ev);
+}
+async function settleMore(b, k0) {
+  let d = null,
+    o = {};
+  if (b.f || b.o) d = PG.kalResult(await results(), { ...b, gid: b.id });
+  else if (b.ev && PATH[b.sp]) {
+    const c = await finals(b.sp, b.ev),
+      side = h => c?.competitors?.find(x => x.homeAway === h);
+    if (c?.status?.type?.completed) {
+      d = PG.partEdge(b, side('away'), side('home'));
+      o = { s: [+side('away').score, +side('home').score] };
+    }
+  }
+  if (d != null) return !!close(b, d > 0 ? 'W' : d < 0 ? 'L' : 'P', o);
+  return !b.f && NOW - k0 > 21 * DAY ? !!close(b, 'P', { void: 1 }) : false;
+}
 const close = (b, r, o = {}) =>
   Object.assign(b, { r, pl: r === 'W' ? Math.round((dec(b.odds) - 1) * 1e4) / 100 : r === 'L' ? -100 : 0 }, o);
 // Settles one $100 bet in place. True when it is settled.
 export async function settle(b) {
-  if (b.r || new Date(b.k) > NOW) return false;
+  if (b.r || (new Date(b.k) > NOW && !b.f)) return false; // a team can be out of the running long before the title is decided
   const k0 = +new Date(b.k);
+  if (b.m === 'x') return settleMore(b, k0);
   if (b.m === 'prop') {
     const g = X.games[b.sp]?.box?.[b.ev];
     if (g) {
@@ -159,7 +210,8 @@ async function lastLine(sp, ev) {
 }
 // Adds b.c = {l: closing line, o: closing odds, v: what the bet was worth against the final market, in percent}
 export async function closing(b) {
-  if (b.c || b.m === 'prop' || !b.ev || !PATH[b.sp] || new Date(b.k) > NOW || NOW - new Date(b.k) > 6 * DAY) return;
+  if (b.c || b.m === 'prop' || b.m === 'x' || !b.ev || !PATH[b.sp] || new Date(b.k) > NOW || NOW - new Date(b.k) > 6 * DAY)
+    return;
   try {
     const p = await lastLine(b.sp, b.ev);
     if (!p) return;

@@ -115,6 +115,7 @@ function arrive() {
   wanted = '';
 }
 function draw() {
+  STAKE = st.stake > 0 ? st.stake : 100;
   if (st.tab === 'pop' && !experts()) st.tab = 'value';
   const sh = { hot: D.hot.length, money: D.splits.length || experts() };
   for (const k in sh) $(k).hidden = !sh[k];

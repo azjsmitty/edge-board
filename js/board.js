@@ -7,15 +7,21 @@ const has = g => ['spread', 'ml', 'total'].filter(m => g[m].some(Boolean));
 const FAN = 'FanDuel';
 const id = b => (b.only ? FAN + '|' : b.kal ? 'Kalshi|' : '') + bare(b);
 const bare = b =>
-  b.m === 'prop' ? ['prop', b.g.k, b.prop.n, b.prop.k, b.side].join('|') : [b.g.sp, b.g.k, match(b.g), b.m, b.side].join('|');
+  b.m === 'x'
+    ? ['x', b.g.id, ...b.x, b.side].join('|')
+    : b.m === 'prop'
+      ? ['prop', b.g.k, b.prop.n, b.prop.k, b.side].join('|')
+      : [b.g.sp, b.g.k, match(b.g), b.m, b.side].join('|');
 const full = b =>
-  b.m === 'prop'
-    ? label(D, b)
-    : b.m === 'total'
-      ? label(D, b) + ', ' + match(b.g)
-      : b.side === 2
-        ? 'Draw, ' + match(b.g)
-        : label(D, b);
+  b.txt
+    ? b.txt
+    : b.m === 'prop'
+      ? label(D, b)
+      : b.m === 'total'
+        ? label(D, b) + ', ' + match(b.g)
+        : b.side === 2
+          ? 'Draw, ' + match(b.g)
+          : label(D, b);
 const pays = o => '$' + (st.stake * (dec(o) - 1)).toFixed(2);
 // How popular a bet is: expert picks (softened when few) averaged with the public's bets and money
 // A published pick counts in full when it is on the same line or a tougher one, and half when it is on an easier line.
@@ -60,7 +66,7 @@ const popular = b => {
   return p;
 };
 function liking(b) {
-  if (b.side === 2) return {};
+  if (b.side === 2 || b.m === 'x') return {};
   const c = b.m === 'prop' ? [0, 0] : b.g[{ spread: 'ats', ml: 'win', total: 'ou' }[b.m]],
     k = backing(b),
     x = [],
@@ -186,7 +192,7 @@ function liveBet(g, m, side, line, odds) {
 const beat2 = b => {
   const t = b.live
     ? b
-    : b.m === 'prop' || b.side === 2 || Date.now() - asked > 6e5
+    : b.m === 'prop' || b.m === 'x' || b.side === 2 || Date.now() - asked > 6e5
       ? null
       : liveBet(b.g, b.m, b.side, b.line, b.odds);
   return t ? { now: goodAt(t), bad: !b.live && b.ev >= bar(b) && t.ev < bar(b) } : null;
@@ -208,15 +214,23 @@ function guess(b) {
 // Kalshi: public prices in cents, collected about every 10 minutes. Its fee, 7% of price x (1 - price), is added to what a bet costs.
 let KAL = null;
 let kal = [];
-const kfee = c => c + 0.07 * c * (1 - c);
-const kodds = c => {
-  const d = 1 / kfee(c);
+// The fee is rounded up to the next cent on every order, which matters on small bets, so it depends on how much you bet.
+let STAKE = 100;
+const kfee = (c, bet = STAKE) => {
+  const n = Math.max(1, Math.round((bet > 0 ? bet : 100) / c)); // contracts
+  return c + Math.ceil(7 * n * c * (1 - c) - 1e-7) / 100 / n;
+};
+const kodds = (c, bet) => {
+  const d = 1 / kfee(c, bet);
   return d >= 2 ? (d - 1) * 100 : -100 / (d - 1);
 };
 const cents = c => (c * 100).toFixed(1).replace('.0', '') + '¢';
 const kmax = b => {
   const q = b.win / (b.win + b.lose);
-  return Math.floor(((1.07 - Math.sqrt(1.07 ** 2 - (0.28 * q) / (1 + (soccer(b) ? 0 : GOOD)))) / 0.14) * 100 + 1e-9);
+  let m = Math.floor(((1.07 - Math.sqrt(1.07 ** 2 - (0.28 * q) / (1 + (soccer(b) ? 0 : GOOD)))) / 0.14) * 100 + 1e-9);
+  const top = q / (1 + (soccer(b) ? 0 : GOOD));
+  while (m > 1 && kfee(m / 100) > top + 1e-9) m--; // the rounding can take one more cent
+  return m;
 };
 const kalJudge = (g, m, s, line, c) => {
   const o = kodds(c),
@@ -650,11 +664,11 @@ const market = g => {
   return v.length ? v[v.length >> 1] : null;
 };
 // Bets of the day, ranked by how fast each would grow a bankroll: value squared over the payout. In the test this beat ranking by value alone
-// and beat the old points score. Good prices come first, then break-even ones, then the least bad. Player props count half their value until
+// and beat the old points score. Good prices come first, then break-even ones, then the least bad. Player props, halves, quarters and other sports count half their value until
 // they have a record of their own. Expert picks are shown but do not move the order, because we have no past picks to test them on.
 const growth = (ev, odds) => (ev > 0 ? (ev * ev) / (2 * (dec(odds) - 1)) : ev);
 const score = b => {
-  const ev = b.m === 'prop' && b.ev > 0 ? b.ev / 2 : b.ev;
+  const ev = (b.m === 'prop' || b.m === 'x') && b.ev > 0 ? b.ev / 2 : b.ev;
   return { b, p: popular(b), t: tier(b), all: growth(ev, b.odds) };
 };
 function pickTen(L) {
@@ -664,14 +678,21 @@ function pickTen(L) {
     out = [],
     per = new Map(),
     used = new Set();
-  let np = 0;
+  let np = 0,
+    nx = 0;
   for (const r of R) {
     const g = r.b.g,
       prop = r.b.m === 'prop',
-      pk = g.sp + g.k + match(g) + prop,
-      key = prop ? r.b.prop.n : (r.b.m === 'total' ? 'total ' : 'side ') + g.sp + g.k + match(g);
-    if (out.length >= 10 || used.has(key) || (per.get(pk) || 0) >= 2 || (prop && np >= 5)) continue;
+      more = r.b.m === 'x',
+      pk = g.sp + g.k + match(g) + (more ? 'x' : prop),
+      key = more
+        ? 'x' + g.id + r.b.x[0] + r.b.x[1][0]
+        : prop
+          ? r.b.prop.n
+          : (r.b.m === 'total' ? 'total ' : 'side ') + g.sp + g.k + match(g);
+    if (out.length >= 10 || used.has(key) || (per.get(pk) || 0) >= 2 || (prop && np >= 5) || (more && nx >= 3)) continue;
     if (prop) np++;
+    if (more) nx++;
     used.add(key);
     per.set(pk, (per.get(pk) || 0) + 1);
     out.push(r);

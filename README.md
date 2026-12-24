@@ -22,7 +22,7 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 ## What each file does
 
 - `index.html`, `js/`, `teams.js`, `engine.js`: the page. `js/board.js` holds the thinking, `engine.js` the pricing.
-- `update.mjs` odds, `players.mjs` box scores, injuries and weather, `model.mjs` and `props/` projections, `kalshi.mjs` Kalshi prices, `more.mjs` halves, quarters, team totals, other sports, futures and DraftKings props, `futures.mjs` DraftKings futures, `push.mjs` phone alerts.
+- `update.mjs` odds, `players.mjs` box scores, injuries and weather, `model.mjs` and `props/` projections, `kalshi.mjs` Kalshi prices, `more.mjs` halves, quarters, team totals, other sports, futures and DraftKings props, `futures.mjs` DraftKings futures, `past-lines.mjs` closing lines of finished games, `push.mjs` phone alerts.
 - `grade.mjs` writes down the top 10 and every fair price each morning and settles them (`board-log.json`). `paper.mjs` does the same for Claude's bets. `settle.mjs` is the shared grading.
 - `props/retrain.py` refits the player models every week and keeps a new one only if it tests at least as well.
 - `tests/history/` holds the tests on past seasons. `research/` collects past prices for them.
@@ -36,3 +36,9 @@ The bell on the page signs a phone up. The phone's address is locked so only `pu
 
 ## Same-game parlays
 `js/sgp.js` holds how bets move together, measured by `tests/history/sgp.py`.
+
+## Score projections
+`props/games.py` rates teams from past scores and, through `props/lines.py`, from past closing lines. `tests/history/projections.py` sets the weights and tests them on the latest seasons. Average miss before and after, against the closing line: NFL 9.75, 9.69 (line 9.53). NBA 11.20, 11.14 (11.00). College football 12.70, 12.52 (11.82). College basketball 10.40, 9.69 (9.32). Hockey and the Premier League about match the closing odds. None of them beats the line.
+
+## The clock
+`kalshi.yml` runs start each other. `watch.yml` wakes up whenever one ends and restarts the chain if it stopped (tested by cancelling a run). Every push checks it too.

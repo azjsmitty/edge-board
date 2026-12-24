@@ -19,7 +19,7 @@ concurrency: # a new run replaces the old one, so there is never more than one c
 jobs:
   prices:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 10
     outputs:
       began: ${{ steps.began.outputs.t }}
     steps:
@@ -39,7 +39,7 @@ jobs:
         run: |
           if [ -n "$(git ls-remote origin refs/heads/live)" ]; then
             git fetch -q --depth 1 origin live || { sleep 10; git fetch -q --depth 1 origin live; }
-            for f in more push push-state; do if git cat-file -e FETCH_HEAD:$f.json 2>/dev/null; then git show FETCH_HEAD:$f.json > $f.json; fi; done
+            for f in more settled push push-state; do if git cat-file -e FETCH_HEAD:$f.json 2>/dev/null; then git show FETCH_HEAD:$f.json > $f.json; fi; done
           fi
       - run: node kalshi.mjs
       - name: Halves, quarters, more sports and futures # if this part fails, the last good file stays
@@ -53,7 +53,7 @@ jobs:
         run: node push.mjs
       - name: Store on the live branch # one commit, replaced each time, so the project's history stays small
         run: |
-          mkdir /tmp/live && cp kalshi.json /tmp/live/ && for f in more push push-state; do if [ -s $f.json ]; then cp $f.json /tmp/live/; fi; done && cd /tmp/live
+          mkdir /tmp/live && cp kalshi.json /tmp/live/ && for f in more settled push push-state; do if [ -s $f.json ]; then cp $f.json /tmp/live/; fi; done && cd /tmp/live
           git init -q -b live && git add .
           git -c user.name="Edge board refresh" -c user.email="actions@users.noreply.github.com" commit -qm "Kalshi prices"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live

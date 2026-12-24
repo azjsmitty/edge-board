@@ -25,9 +25,13 @@ try {
 
 let MORE = null;
 try {
-  MORE = await (
-    await fetch('https://raw.githubusercontent.com/azjsmitty/edge-board/live/more.json', { signal: AbortSignal.timeout(20000) })
-  ).json();
+  MORE = process.env.MORE_FILE
+    ? read(process.env.MORE_FILE, null)
+    : await (
+        await fetch('https://raw.githubusercontent.com/azjsmitty/edge-board/live/more.json', {
+          signal: AbortSignal.timeout(20000),
+        })
+      ).json();
 } catch (e) {}
 
 // 1. Write down today's picks, once a day, as soon as today's prices are in
@@ -36,27 +40,38 @@ const day = et(NOW),
 let added = 0;
 if (fresh && !L.bets.some(b => b.d === day)) {
   const PP = read('players.json', null),
-    run = openBoard({
-      D: structuredClone(D),
-      PP: PP?.rows ? PP : null,
-      KAL,
-      MORE,
-      MD: read('model.json', null),
-      today: read('today.json', null),
-    });
+    run = openBoard(
+      {
+        D: structuredClone(D),
+        PP: PP?.rows ? PP : null,
+        KAL,
+        MORE,
+        MD: read('model.json', null),
+        today: read('today.json', null),
+      },
+      ['js/morebets.js'],
+    );
   const rows = JSON.parse(
     run(`(() => {
       const et = t => new Date(t).toLocaleDateString('en-CA', {timeZone: 'America/New_York'});
       const G = live().filter(g => et(g.k) === '${day}'), S = new Set(G), A = bets(D).filter(b => S.has(b.g) && steady(b));
-      const P = propPicks(G), ten = pickTen(A.concat(P)).map(r => r.b), rest = A.filter(b => b.ev >= 0 && !ten.includes(b)).concat(P.filter(b => !ten.includes(b)));
+      const P = propPicks(G), M = morePicks(G, e => et(e.k) === '${day}'), ten = pickTen(A.concat(P, M)).map(r => r.b);
+      const F = goodMore().filter(b => b.e.t === 'field' || !b.e.k).slice(0, 15); // futures and bouts with no start time: written down once, when the price is good
+      const rest = A.filter(b => b.ev >= 0 && !ten.includes(b)).concat(P.filter(b => !ten.includes(b)), M.filter(b => b.ev >= 0 && !ten.includes(b)).sort((a, b) => b.ev - a.ev).slice(0, 40), F);
       return JSON.stringify(ten.concat(rest).map((b, i) => { const p = popular(b); return {
-        id: b.g.id, sp: b.g.sp, k: b.g.k, g: match(b.g), p: b.m === 'prop' ? longName(b) : label(D, b), m: b.m, side: b.side, line: b.line, odds: Math.round(b.odds),
+        id: b.g.id, sp: b.g.sp, k: b.g.k, g: b.m === 'x' ? (b.e.t === 'field' ? b.e.sp : b.e.t === 'match' ? b.e.a + ' vs ' + b.e.h : match(b.g)) : match(b.g), p: b.m === 'prop' || b.m === 'x' ? longName(b) : label(D, b), m: b.m, side: b.side, line: b.line, odds: Math.round(b.odds),
         book: inCents(b) ? 'Kalshi' : D.books[b.book], q: +b.q.toFixed(3), e: +b.ev.toFixed(4), n: i < ten.length ? i + 1 : 0, x: p.yes ? [p.yes.length, p.no.length] : null, w: p.score == null ? null : Math.round(p.score),
-        three: b.g.ml.some(o => o && o.length === 3) ? 1 : undefined, ...(b.m === 'prop' ? {who: b.prop.n, pid: b.pid, stat: b.prop.k, own: +b.kp.own.toFixed(3), kq: +b.kp.m.toFixed(3)} : {})
+        three: b.g.ml.some(o => o && o.length === 3) ? 1 : undefined, ...(b.m === 'x' ? {x: b.x, src: b.n, f: b.e.t === 'field' ? 1 : undefined, o: b.e.t === 'match' ? 1 : undefined} : {}), ...(b.m === 'prop' ? {who: b.prop.n, pid: b.pid, stat: b.prop.k, own: +b.kp.own.toFixed(3), kq: +b.kp.m.toFixed(3)} : {})
       } }));
     })()`),
   );
   for (const r of rows) {
+    if (r.f || r.o) {
+      if (L.bets.some(b => b.m === 'x' && b.id === r.id && b.side === r.side && String(b.x) === String(r.x))) continue; // already written down on another day
+      L.bets.push({ d: day, ...r });
+      added++;
+      continue;
+    }
     const u = espnGame({ sp: r.sp, k: r.k, an: r.g.split(' at ')[0], hn: r.g.split(' at ')[1] });
     if (!u) continue;
     L.bets.push({ d: day, ...r, A: u.a, H: u.h, ev: u.id });
@@ -89,6 +104,7 @@ const sum = B => {
   };
 };
 const B = L.bets,
+  core = b => b.m !== 'prop' && b.m !== 'x',
   good = b => b.e >= 0.03 && !SOCCER.includes(b.sp), // soccer is never called good
   liked = b => b.w != null && b.w > 50;
 const monday = k => {
@@ -104,11 +120,12 @@ writeFileSync(
     made: new Date(NOW).toISOString(),
     groups: {
       ten: sum(B.filter(b => b.n)),
-      good: sum(B.filter(b => good(b) && b.m !== 'prop')),
-      fair: sum(B.filter(b => !good(b) && b.e >= 0 && b.m !== 'prop')),
+      good: sum(B.filter(b => good(b) && core(b))),
+      fair: sum(B.filter(b => !good(b) && b.e >= 0 && core(b))),
       prop: sum(B.filter(b => b.m === 'prop')),
-      backed: sum(B.filter(b => b.e >= 0 && b.m !== 'prop' && liked(b))),
-      against: sum(B.filter(b => b.e >= 0 && b.m !== 'prop' && b.w != null && !liked(b))),
+      more: sum(B.filter(b => b.m === 'x')),
+      backed: sum(B.filter(b => b.e >= 0 && core(b) && liked(b))),
+      against: sum(B.filter(b => b.e >= 0 && core(b) && b.w != null && !liked(b))),
     },
     weeks: [...new Set(B.map(b => monday(b.d)))]
       .sort()

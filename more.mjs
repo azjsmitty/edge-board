@@ -10,7 +10,7 @@ const KAPI = process.env.KALSHI_BASE || 'https://external-api.kalshi.com/trade-a
   NOW = Date.now(),
   DAY = 864e5,
   SOON = NOW + 4 * DAY,
-  END = NOW + 3.5 * 6e4; // stop asking for more after this, and write what is in hand
+  END = NOW + 4.5 * 6e4; // stop asking for more after this, and write what is in hand
 const read = (f, d) => {
   try {
     return JSON.parse(readFileSync(f, 'utf8'));
@@ -262,6 +262,8 @@ for (const sp of new Set(games.map(e => e.sp)))
       });
   }
 // ---- DraftKings, as shown by ESPN ----
+// Results of other sports and futures, straight from Kalshi, for bets people saved and for our own record. settled.json is kept on the live branch.
+const W = { w: {}, f: {}, r: {}, at: 0, ...read('settled.json', {}) };
 const day = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).replace(/-/g, '');
 const BOARD = new Map();
 const board = async (path, d) => {
@@ -572,6 +574,7 @@ for (const [sp, S, path, slug, soccer] of MATCH)
         if (!r.length) continue;
         n++;
         out.ev.push({ t: 'match', sp, id: e.id, k: e.k, d: e.d, a: e.a, h: e.h, r });
+        W.w[e.id] ??= { sp, s: soccer ? S : '', a: e.a, h: e.h, t: e.k ? +new Date(e.k) : +new Date(e.d + 'T23:00Z') };
       }
       console.log(`${sp}: ${n} games`);
     });
@@ -665,6 +668,55 @@ for (const [sp, name, S, dk] of FIELD)
         });
     }
   });
+for (const e of out.ev) if (e.t === 'field') W.f[e.id] = { sp: e.sp, t: +new Date(e.k), s: NOW };
+const verdict = m => (m.result === 'yes' ? 1 : m.result === 'no' ? 0 : m.result === 'scalar' ? 0.5 : null); // scalar: called off, settled at a fair price
+const eventMarkets = async t => (await get(`${KAPI}/markets?event_ticker=${t}&limit=1000`, 200)).markets || [];
+let told = 0;
+for (const [id, w] of Object.entries(W.w)) {
+  if (NOW < w.t + 1.5 * 36e5 || (w.n && NOW - w.n < 25 * 6e4)) continue;
+  await safe('Result ' + id, async () => {
+    w.n = NOW;
+    const R = {},
+      code = id.split('-')[1];
+    let open = 0;
+    const put = (k, m) => {
+      const v = verdict(m);
+      v == null ? open++ : (R[k] = v);
+    };
+    for (const m of await eventMarkets(id)) {
+      const n = clean(m.yes_sub_title);
+      put('w|' + (isTie(m) ? 'T' : nm(n) === nm(w.a) ? 'A' : nm(n) === nm(w.h) ? 'H' : n) + '|0', m);
+    }
+    if (w.s && !open) {
+      for (const m of await eventMarkets(`${w.s}TOTAL-${code}`)) if (m.floor_strike > 0) put('t||' + m.floor_strike, m);
+      for (const m of await eventMarkets(`${w.s}BTTS-${code}`)) put('b||0', m);
+    }
+    if (!open && Object.keys(R).length) {
+      W.r[id] = { ...R, _: w.t };
+      delete W.w[id];
+      told++;
+    } else if (NOW - w.t > 21 * DAY) delete W.w[id];
+  });
+}
+// Futures: teams drop out one by one, so look every six hours
+if (NOW - W.at > 6 * 36e5) {
+  for (const [id, f] of Object.entries(W.f))
+    await safe('Result ' + id, async () => {
+      const M = await eventMarkets(id),
+        R = (W.r[id] ||= { _: f.t });
+      R._ = Math.max(f.t, NOW);
+      let open = 0;
+      for (const m of M) {
+        const v = verdict(m);
+        v == null ? open++ : (R['w|' + full(f.sp, clean(m.yes_sub_title || ''))] = v);
+      }
+      if (!open && M.length) delete W.f[id];
+    });
+  W.at = NOW;
+}
+for (const [id, r] of Object.entries(W.r)) if (NOW - r._ > 120 * DAY) delete W.r[id];
+writeFileSync('settled.json', JSON.stringify(W));
+console.log(`Results: ${told} new, ${Object.keys(W.w).length} games waiting, ${Object.keys(W.r).length} held`);
 console.log('Futures matched to DraftKings:', JSON.stringify(matched));
 if (process.env.SHOW) console.log([...seenTypes].join('; '));
 console.log(

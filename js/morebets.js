@@ -96,3 +96,15 @@ const goodMore = () =>
         .filter(b => b && moreGood(b))
         .sort((a, b) => growth(b.ev, b.odds) - growth(a.ev, a.odds))
     : [];
+// The ones the top 10 can rank: at least two sources that roughly agree. Futures stay out, because they tie money up for months.
+// games: the board games being shown. day: a Denver-style date test for other sports, or null to leave those out.
+const morePicks = (games, day = null) => {
+  if (!moreOk()) return [];
+  const S = new Set(games.map(g => g.id));
+  return MORE.ev
+    .filter(e => (e.t === 'part' ? S.has(e.id) : e.t === 'match' && day && e.k && day(e)) && new Date(e.k) > Date.now())
+    .flatMap(e => e.r.flatMap(r => [0, 1].map(s => rowBet(e, r, s))))
+    .filter(
+      b => b && b.n > 1 && (moreGood(b) || (b.ev > -0.03 && b.far <= Math.min(0.08, b.q / 4) && b.q >= 0.25 && b.q <= 0.75)),
+    );
+};

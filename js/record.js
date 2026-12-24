@@ -113,6 +113,7 @@ function scorecard() {
     row(G.good, 'Good prices', 'worth 3% or more') +
     row(G.fair, 'Close calls', 'worth 0 to 3%') +
     row(G.prop, 'Player props', 'against Kalshi') +
+    (G.more?.n ? row(G.more, 'More bets', 'halves, quarters, other sports, futures') : '') +
     (G.backed.n
       ? row(G.backed, 'Experts agree', 'most picks and bets on our side') +
         row(G.against, 'Experts disagree', 'most on the other side')

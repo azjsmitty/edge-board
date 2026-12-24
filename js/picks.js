@@ -63,7 +63,7 @@ document.addEventListener('input', e => {
   e.target.closest('.ask').querySelector('p').innerHTML = verdict(b, e.target.value);
 });
 function care(b) {
-  if (b.kp) return '';
+  if (b.kp || b.m === 'x') return '';
   const h = hurt(b),
     t = [];
   if (h) t.push(`${b.prop.n} is listed as ${h.s}.`);
@@ -90,6 +90,8 @@ function care(b) {
   return t.join(' ');
 }
 function note(b) {
+  if (b.m === 'x')
+    return `<span class="note"><span>From ${moreFrom()}. ${b.n} sources compared</span><b>${sayNeed(b)}</b></span>`;
   if (b.kp)
     return `<span class="note"><span>From ${b.kp.o ? moreFrom() : kalFrom()}</span><b>Good at ${orBetter(b.q, true)} or better at any book</b></span>`;
   if (b.kal) return `<span class="note"><span>From ${kalFrom()}</span><b>${sayNeed(b)}</b></span>`;
@@ -143,7 +145,7 @@ function projections(games) {
       .map(([s, t]) =>
         t.ll
           ? `${s}: as accurate as the closing odds or nearly so over ${t.n} matches (error score ${t.ll.toFixed(3)} against ${t.bookll.toFixed(3)})`
-          : `${s}: picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n.toLocaleString()} games${t.ours ? `, missing the margin by ${t.ours.toFixed(1)} on average against ${t.book.toFixed(1)} for the closing line, and went ${t.ats[0]}-${t.ats[1]} when it disagreed by 2 points or more` : ''}`,
+          : `${s}: picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n.toLocaleString()} games${t.ours ? `, missing the margin by ${t.ours.toFixed(1)} on average against ${t.book.toFixed(1)} for the closing line${t.ats ? `, and went ${t.ats[0]}-${t.ats[1]} when it disagreed by 2 points or more` : ''}` : ''}`,
       )
       .join('. ') +
     '. That is close to the sportsbooks, but not a proven edge over them.';
@@ -257,11 +259,18 @@ function ten(games) {
   const mine = st.who === 'fan',
     LV = st.who === 'live',
     KL = st.who === 'kalshi',
-    A = (LV ? liveBets : KL ? kal.concat(propPicks(games)) : mine ? fan : shown.concat(propPicks(games))).filter(b =>
-      games.includes(b.g),
-    ),
+    A = (LV ? liveBets : KL ? kal.concat(propPicks(games)) : mine ? fan : shown.concat(propPicks(games)))
+      .filter(b => games.includes(b.g))
+      .concat(
+        LV || mine
+          ? []
+          : morePicks(games, st.sport === 'all' ? e => st.day === 'all' || dkey(e) === st.day : null).filter(b => !KL || b.kal),
+      ),
     risky = b =>
-      offLine(b) || hurt(b) || lag(b) || (!b.live && !b.kal && b.m !== 'prop' && moved(b.g, b.m) && !(mine && b.ev < 0)),
+      offLine(b) ||
+      hurt(b) ||
+      lag(b) ||
+      (!b.live && !b.kal && b.m !== 'prop' && b.m !== 'x' && moved(b.g, b.m) && !(mine && b.ev < 0)),
     L = A.filter(b => !risky(b)),
     T = (tenNow = pickTen(L)),
     who = a => [...new Set(a)].join(', '),
@@ -294,8 +303,8 @@ function ten(games) {
               '.' +
               (p.off ? ' Some picks were on a different line.' : ''),
           );
-        else if (X) x.push('No published expert picks found.');
-        if (oursText(b)) x.push(oursText(b));
+        else if (X && b.m !== 'x') x.push('No published expert picks found.');
+        if (b.m !== 'x' && oursText(b)) x.push(oursText(b));
         if (care(b)) x.push(care(b));
         if (mine) {
           const o = every.find(q => bare(q) === bare(b));
@@ -304,8 +313,8 @@ function ten(games) {
               `${D.books[o.book]} has a better price: ${o.m === 'ml' ? '' : (o.m === 'spread' ? sg(o.line) : o.line) + ' at '}${sg(o.odds)}.`,
             );
         }
-        return `${i === fairly ? `<li class="turn">${i ? 'The price is against you on the rest. They only fill out the list.' : 'No price is in your favor right now. These are the least bad.'}</li>` : i === good ? `<li class="turn">${i ? 'The rest are close to break-even.' : 'Nothing clears our bar for a good price right now. These are close to break-even.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.kp ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}` : b.m === 'total' ? label(D, b) + ' ' + (UNIT[b.g.sp] || 'points') : label(D, b))}</h3><p class="sm dim">${esc(match(b.g))}, ${esc(when(b.g))}</p></div><div class="px">${inCents(b) ? cents(b.cents) : sg(b.odds)}<span>${inCents(b) ? 'Kalshi' : esc(D.books[b.book])}</span></div>
-<div class="more"><div class="act"><b class="${r.t === 2 ? 'tgt' : ''}">${['Against you', 'Break-even', 'Good price'][r.t]}</b><span class="dim sm">${b.ev < 0 ? '−' : '+'}${Math.abs(b.ev * 100).toFixed(1)}% value</span><span style="flex:1"></span>${b.live || b.kal || b.kp ? '' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}</div>${note(b)}<p class="sm" style="margin-top:5px">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${inCents(b) ? ` Like ${sg(Math.round(b.odds))} after Kalshi’s fee.` : ''}${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${(mine || KL) && b.m !== 'prop' ? askBox(b) : ''}${acts(b)}</div></li>`;
+        return `${i === fairly ? `<li class="turn">${i ? 'The price is against you on the rest. They only fill out the list.' : 'No price is in your favor right now. These are the least bad.'}</li>` : i === good ? `<li class="turn">${i ? 'The rest are close to break-even.' : 'Nothing clears our bar for a good price right now. These are close to break-even.'}</li>` : ''}<li class="pick"><span class="rk">${i + 1}</span><div><h3>${esc(b.txt ? b.txt : b.kp ? `${b.prop.n}, ${what(b.prop.k, b.line, b.side).toLowerCase()}` : b.m === 'total' ? label(D, b) + ' ' + (UNIT[b.g.sp] || 'points') : label(D, b))}</h3><p class="sm dim">${esc(b.m === 'x' && b.e.t === 'match' ? `${b.e.sp}. ${b.e.a} vs ${b.e.h}` : match(b.g))}, ${esc(when(b.g))}</p></div><div class="px">${inCents(b) ? cents(b.cents) : sg(b.odds)}<span>${inCents(b) ? 'Kalshi' : esc(D.books[b.book])}</span></div>
+<div class="more"><div class="act"><b class="${r.t === 2 ? 'tgt' : ''}">${['Against you', 'Break-even', 'Good price'][r.t]}</b><span class="dim sm">${b.ev < 0 ? '−' : '+'}${Math.abs(b.ev * 100).toFixed(1)}% value</span><span style="flex:1"></span>${b.live || b.kal || b.kp || b.m === 'x' ? '' : `${addBtn(b)}${st.slip.includes(id(b)) ? '✓' : '+'}</button>`}</div>${note(b)}<p class="sm" style="margin-top:5px">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${inCents(b) ? ` Like ${sg(Math.round(b.odds))} after Kalshi’s fee.` : ''}${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${(mine || KL) && b.m !== 'prop' && b.m !== 'x' ? askBox(b) : ''}${acts(b)}</div></li>`;
       }).join('') ||
       `<li style="padding:20px 0">${KL ? (KAL ? 'No Kalshi prices for these games right now. Try another day or sport.' : checked ? 'Kalshi prices did not load. The page tries again every 2 minutes.' : 'Loading Kalshi prices.') : LV ? 'No live prices for these games yet. They cover NBA, NFL, NHL and college football games in the next day and a half.' : 'No games left for this day.'}</li>`;
   $('tenshare').hidden = !T.length;
@@ -319,9 +328,9 @@ function ten(games) {
         ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.`
         : mine
           ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.'
-          : 'Every spread, moneyline, total and player prop together, ranked by value and how steady the payout is. A good price is one that should earn 3% or more. We replayed this method on 9,296 past college football games: bets worth 3% or more made about 5%, give or take 3, and bets worth less than 2% only broke even. Expert picks are shown but do not change the order. Game bets use whichever sportsbook pays best. Soccer is never called good, because the same bets lost about 4% on past matches. Player props count half their value until they have a record. They use DraftKings’ NBA prices and Kalshi, where our free prop prices come from.') +
+          : 'Every spread, moneyline, total and player prop together, ranked by value and how steady the payout is. A good price is one that should earn 3% or more. We replayed this method on 9,296 past college football games: bets worth 3% or more made about 5%, give or take 3, and bets worth less than 2% only broke even. Expert picks are shown but do not change the order. Game bets use whichever sportsbook pays best. Soccer is never called good, because the same bets lost about 4% on past matches. Player props, halves, quarters and other sports count half their value until they have a record. Futures are left out, because they tie your money up for months. They use DraftKings’ NBA prices and Kalshi, where our free prop prices come from.') +
     (LV || mine ? ' At most two come from any one game.' : ' Each game can have up to two game bets and two player props.');
-  const m = A.filter(b => !['ml', 'prop'].includes(b.m) && !T.some(r => r.b === b))
+  const m = A.filter(b => !['ml', 'prop', 'x'].includes(b.m) && !T.some(r => r.b === b))
     .map(b => [b, popular(b)])
     .filter(x => x[1].n >= 4 && x[1].yes.length + 0 > x[1].no.length)
     .sort((x, y) => y[1].yes.length - y[1].no.length - x[1].yes.length + x[1].no.length)[0];

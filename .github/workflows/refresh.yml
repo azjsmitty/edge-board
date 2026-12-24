@@ -112,6 +112,9 @@ jobs:
         run: python3 props/retrain.py # learns from last week's games; does nothing on other days
         continue-on-error: true
         timeout-minutes: 12
+      - id: lines
+        run: node past-lines.mjs # closing lines of finished games, which the projections learn from
+        continue-on-error: true
       - id: props
         run: python3 props/games.py && python3 props/serve.py # game and player projections
         continue-on-error: true
@@ -126,7 +129,7 @@ jobs:
           STEPS: ${{ toJSON(steps) }}
       - name: Save the new numbers
         run: |
-          for f in data lines model results stats today players mine epl futures board board-log health props/props-model props/training props/games-model; do [ -f $f.json ] && git add $f.json; done
+          for f in data lines model results stats today players mine epl futures board board-log health props/props-model props/training props/games-model props/past-lines; do [ -f $f.json ] && git add $f.json; done
           git diff --cached --quiet || git commit -m "Refresh odds"
           git pull -q --rebase && git push
       - name: Pick the page version # the newest one that passed the tests

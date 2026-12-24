@@ -132,7 +132,7 @@ const legOf = b => ({
   odds: Math.round(b.odds),
   p: longName(b),
   ...(b.g.ml.some(o => o?.length === 3) ? { three: 1 } : {}),
-  ...(b.m === 'x' ? { x: b.x, f: b.e.t === 'field' ? 1 : 0 } : {}),
+  ...(b.m === 'x' ? { x: b.x, f: b.e.t === 'field' ? 1 : 0, o: b.e.t === 'match' ? 1 : 0 } : {}),
   ...(b.m === 'prop' ? { who: b.prop.n, pid: b.pid, stat: b.prop.k } : {}),
 });
 let form = null;
@@ -243,7 +243,7 @@ function typedOdds() {
   const t = $('to').value.replace(/[−–]/g, '-').replace(/\s/g, '');
   if ($('tb').value === 'Kalshi') {
     const c = parseFloat(t.replace(/[^\d.]/g, '')) / 100;
-    return c >= 0.01 && c <= 0.99 ? Math.round(kodds(c)) : null;
+    return c >= 0.01 && c <= 0.99 ? Math.round(kodds(c, +$('tm').value)) : null;
   }
   if (/^(ev|even)$/i.test(t)) return 100;
   if (!/^[+-]?\d+$/.test(t)) return null;
@@ -263,39 +263,6 @@ function legEdge(l, a, h) {
       : l.m === 'spread'
         ? (l.side ? h - a : a - h) + l.line
         : (l.side ? h - a : a - h) || (l.three ? -1 : 0);
-}
-// The same for a half, a quarter or a team total, from the score by period
-function partEdge(l, A, H) {
-  if (l.f || !l.x) return null;
-  const [part, kind, who, line] = l.x,
-    per = t => (t.linescores || []).map(x => +(x.value ?? x.displayValue)),
-    n = {
-      G: null,
-      '1H': l.sp === 'NFL' || l.sp === 'NBA' || l.sp === 'College football' ? [0, 1] : [0],
-      '1Q': [0],
-      '2Q': [1],
-      '3Q': [2],
-      '4Q': [3],
-      '1P': [0],
-    }[part];
-  if (n === undefined) return null; // second halves can count overtime or not, so those are left to you
-  const sum = t => (n ? n.reduce((s, i) => s + per(t)[i], 0) : +t.score),
-    a = sum(A),
-    h = sum(H);
-  if (!Number.isFinite(a + h)) return null;
-  const v =
-    kind === 'w'
-      ? (who === 'T' ? a === h : who === 'A' ? a > h : h > a)
-        ? 1
-        : -1
-      : kind === 's'
-        ? (who === 'A' ? a - h : h - a) + line
-        : kind === 'b'
-          ? a > 0 && h > 0
-            ? 1
-            : -1
-          : (kind === 'tt' ? (who === 'A' ? a : h) : a + h) - line;
-  return l.side ? -v : v;
 }
 const nm1 = v => {
   const x = parseFloat(v);
@@ -360,19 +327,45 @@ function didStat(box, l) {
   }
 }
 let settling = false;
+let KALS = null; // Kalshi's results for other sports and futures
+let kalAt = 0;
 async function settle() {
   if (settling) return;
   const legs = MY.filter(b => !b.r)
     .flatMap(b => b.legs || [b])
-    .filter(l => !l.d && FEED[l.sp] && Date.now() - new Date(l.k) > 5.4e6 && Date.now() - new Date(l.k) < 20 * 864e5);
+    .filter(l =>
+      !l.d && l.m === 'x' && (l.f || l.o)
+        ? true
+        : !l.d && FEED[l.sp] && Date.now() - new Date(l.k) > 5.4e6 && Date.now() - new Date(l.k) < 20 * 864e5,
+    );
   if (!legs.length) return;
   settling = true;
   try {
+    let hitK = false;
+    if (legs.some(l => l.m === 'x' && (l.f || l.o)) && Date.now() - kalAt > 9e5)
+      try {
+        KALS = await (
+          await fetch('https://raw.githubusercontent.com/azjsmitty/edge-board/live/settled.json', {
+            cache: 'no-cache',
+            signal: soon(),
+          })
+        ).json();
+        kalAt = Date.now();
+      } catch (e) {}
+    for (const l of legs)
+      if (l.m === 'x' && (l.f || l.o)) {
+        const d = kalResult(KALS, l);
+        if (d != null) {
+          l.d = d > 0 ? 'W' : d < 0 ? 'L' : 'P';
+          hitK = true;
+        }
+      }
     const days = new Map(),
       sums = new Map();
-    let hit = false;
+    let hit = hitK;
     for (const l of legs)
       try {
+        if (l.m === 'x' && (l.f || l.o)) continue;
         const day = l.k.slice(0, 10).replace(/-/g, ''),
           k = l.sp + day,
           q =
