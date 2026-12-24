@@ -1,7 +1,11 @@
 name: Refresh the odds
 on:
+  workflow_run: # follows the Kalshi timer, so one working timer keeps the whole site going
+    workflows: [Kalshi prices]
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '47 14 * * *' # 7:47 AM Denver in winter, 8:47 AM in summer, after the expert picks arrive
+    - cron: '47 14 * * *' # a second chance at the morning refresh; due.mjs stops it from running twice
   push:
     branches: [main]
     paths: [extras.json, index.html, app.js, engine.js, update.mjs, model.mjs, players.mjs, props.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
@@ -10,23 +14,49 @@ permissions:
   contents: write
   pages: write
   id-token: write
-concurrency:
-  group: refresh
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.due.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - id: due
+        run: node due.mjs | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
   refresh:
+    needs: due
+    if: needs.due.outputs.mode != 'skip'
+    concurrency:
+      group: refresh
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      - name: Name the helper
+        run: |
+          git config user.name "Edge board refresh"
+          git config user.email "actions@users.noreply.github.com"
+      - id: mode # checked again here, and the day is marked before any credit is spent
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          M=$(node due.mjs); echo "$M" | tee -a "$GITHUB_OUTPUT"
+          if [ "$M" = "mode=odds" ]; then date -u +%F > tried.txt; git add tried.txt; git commit -qm "Morning odds"; git push; fi
       - run: node update.mjs
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-          MERGE_ONLY: ${{ github.event_name == 'push' && '1' || '0' }}
+          MERGE_ONLY: ${{ steps.mode.outputs.mode == 'odds' && '0' || '1' }}
       - run: node players.mjs # box scores, injuries, rosters and weather
         continue-on-error: true
       - run: node model.mjs # our own projections; the site still goes out if this fails
@@ -35,11 +65,9 @@ jobs:
         continue-on-error: true
       - name: Save the new odds
         run: |
-          git config user.name "Edge board refresh"
-          git config user.email "actions@users.noreply.github.com"
           for f in data lines model results stats today players; do [ -f $f.json ] && git add $f.json; done
           git diff --cached --quiet || git commit -m "Refresh odds"
-          git push
+          git pull -q --rebase && git push
       - name: Build the site # the version tag stops browsers from mixing old and new files
         run: |
           mkdir site && cp index.html app.js engine.js data.json lines.json model.json site/ && cp players.json today.json site/ || true
