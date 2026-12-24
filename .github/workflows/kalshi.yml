@@ -1,22 +1,39 @@
 name: Kalshi prices
+# This is the site's clock. Each run reads Kalshi, starts the bigger refresh when it is due, waits, then starts the next run.
+# GitHub's own timer (schedule) is only a backup, because it did not fire at all on this repository's first day.
+# To stop everything: Actions, Kalshi prices, "...", Disable workflow.
 on:
   schedule:
-    - cron: '5-55/10 * * * *' # every 10 minutes; GitHub may start it late
+    - cron: '17 * * * *' # restarts the chain if it ever breaks
   push:
     branches: [main]
-    paths: [kalshi.mjs, .github/workflows/kalshi.yml]
+    paths: [kalshi.mjs, due.mjs, .github/workflows/kalshi.yml]
   workflow_dispatch:
 permissions:
   contents: write
-concurrency:
+  actions: write # only to start the next run and the refresh
+concurrency: # a new run replaces the old one, so there is never more than one chain
   group: kalshi
   cancel-in-progress: true
 jobs:
   prices:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
+    outputs:
+      began: ${{ steps.began.outputs.t }}
     steps:
+      - id: began
+        run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Start the refresh when it is due # before Kalshi, so a Kalshi outage cannot hold it up
+        env:
+          EVENT: timer
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          M=$(node due.mjs); echo "$M"
+          if [ "$M" != "mode=skip" ]; then gh workflow run refresh.yml --ref main; fi
       - run: node kalshi.mjs
       - name: Store on the live branch # one commit, replaced each time, so the project's history stays small
         run: |
@@ -24,3 +41,19 @@ jobs:
           git init -q -b live && git add kalshi.json
           git -c user.name="Edge board refresh" -c user.email="actions@users.noreply.github.com" commit -qm "Kalshi prices"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" live
+  next:
+    needs: prices
+    if: ${{ !cancelled() }} # carries on even when Kalshi is down
+    runs-on: ubuntu-latest
+    environment: # optional: give this environment a 10-minute wait timer in Settings, and the wait stops using a machine
+      name: timer
+    timeout-minutes: 45
+    steps:
+      - name: Wait, then start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEGAN: ${{ needs.prices.outputs.began }}
+        run: |
+          H=$(TZ=America/Denver date +%-H); GAP=600; if [ "$H" -ge 1 ] && [ "$H" -lt 6 ]; then GAP=1800; fi # every 30 minutes overnight
+          LEFT=$(( ${BEGAN:-$(date +%s)} + GAP - $(date +%s) )); if [ "$LEFT" -gt 0 ]; then sleep "$LEFT"; fi
+          for i in 1 2 3 4 5; do gh workflow run kalshi.yml --repo "$GITHUB_REPOSITORY" --ref main && exit 0; sleep 20; done; exit 1

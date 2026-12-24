@@ -1,11 +1,7 @@
 name: Refresh the odds
 on:
-  workflow_run: # follows the Kalshi timer, so one working timer keeps the whole site going
-    workflows: [Kalshi prices]
-    types: [completed]
-    branches: [main]
   schedule:
-    - cron: '47 14 * * *' # a second chance at the morning refresh; due.mjs stops it from running twice
+    - cron: '47 14 * * *' # a backup for the morning refresh. The clock is kalshi.yml, and due.mjs stops a second run
   push:
     branches: [main]
     paths: [extras.json, claude-picks.json, wake.txt, index.html, app.js, teams.js, engine.js, update.mjs, model.mjs, players.mjs, props/**, epl.mjs, paper.mjs, shared.mjs, .github/workflows/refresh.yml] # goes live without spending odds credits
