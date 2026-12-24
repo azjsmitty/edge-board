@@ -63,10 +63,7 @@ for (const h of D.history) if (h.r === 'Pending' && h.k && new Date(h.k) < NOW -
 
 // 3. Spend this month's credits evenly: sports playing in the next day first, then the ones with the oldest odds
 const d = new Date(NOW), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)) / DAY - Math.floor(NOW / DAY);
-// The afternoon run is a bonus: it only spends what is left after setting aside a morning's worth for every other day of the month.
-const EXTRA = process.env.EXTRA === '1', SET_ASIDE = 18;
-let budget = EXTRA ? Math.min(COST * plan.length, (left ?? 0) - SET_ASIDE * (days - 1)) : left == null ? 15 : Math.min(left, Math.max(COST * 2, Math.floor(left / days))), ok = 0;
-if (EXTRA && budget < COST) { console.log('No spare credits today, so the morning odds stay.'); process.exit(0) }
+let budget = left == null ? 15 : Math.min(left, Math.max(COST * 2, Math.floor(left / days))), ok = 0;
 plan.sort((a, b) => b.today - a.today || a.stamp - b.stamp);
 for (const p of plan) {
   if (budget < COST) { console.log(`Saved credits: kept older odds for ${p.sp}`); continue }

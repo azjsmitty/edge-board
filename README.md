@@ -16,7 +16,7 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 - It refreshes around 7:47 AM Denver time in winter and 8:47 AM in summer. GitHub can start it late. Change the time in `.github/workflows/refresh.yml` (it is in UTC).
 - The free odds plan has 500 credits a month. The updater spreads them out, so on some days a sport keeps yesterday's odds. The site shows how old each sport's odds are.
 - While someone has the page open, these update every 2 minutes: live scores and DraftKings' current lines (ESPN's public scoreboard), live win chances (Polymarket's public price feed), the Live top 10, the price checker and how the locks are doing. If a line has moved since the morning odds, that bet is flagged and dropped from the top 10.
-- FanDuel and the other books come from The Odds API every morning, plus a second time around 4:17 PM Denver time when there are free credits to spare. Faster updates for those need a paid odds plan.
+- FanDuel and the other books come from The Odds API once every morning. The price to beat next to each bet updates every 2 minutes and uses no credits. Faster updates for those need a paid odds plan.
 - ESPN does not promise to keep its feed open. If a live feed stops, the rest of the site keeps working.
 - Expert picks, public betting and hot hands come from `extras.json`. When a new one is saved, the site adds it without using odds credits. Without it, everything else keeps working.
 - If a refresh fails, the site keeps its last odds and GitHub emails you.
