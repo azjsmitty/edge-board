@@ -40,7 +40,11 @@ def run(w):
     if g.locator('#msports button').count() > 1: g.locator('#msports button').nth(1).click(); g.clock.run_for(100); ck(f'{w} one sport', g.locator('#mlist .me').count() >= 1)
     nav('fut'); ck(f'{w} futures', g.locator('#flist .me').count() > 10 and clean(g.inner_text('#fut'))); shot('fut'); cut('futures'); wide()
     g.locator('#flist .me', has_text='NBA champion').locator('.lk').first.click(); g.locator('#dlg [data-took]').click(); g.fill('#to', '40'); g.fill('#tm', '1'); m = g.inner_text('#tmsg'); ck(f'{w} fee rounded up on a small bet', '$1.38' in m, m)  # 3 contracts at 40 cents: the fee is 5.04 cents, so 6. Without rounding up it would say $1.40
-    g.locator('#tform .main').click(); g.clock.run_for(130000); g.wait_for_timeout(500); nav('my'); ck(f'{w} future settles from Kalshi', 'NBA champion' in g.inner_text('#mydone') and '+$' in g.inner_text('#mydone'), g.inner_text('#my')[:400]); g.locator('#mydone [data-set]').first.click(); g.locator('#mydone [data-set]').first.click()
+    g.locator('#tform .main').click()
+    for _ in range(12):  # the result arrives with the next 2-minute check, sooner or later depending on the machine
+        g.clock.run_for(125000); g.wait_for_timeout(500)
+        if g.evaluate("JSON.parse(localStorage.getItem('edge-bets')).some(b=>b.f&&b.r)"): break
+    nav('my'); g.wait_for_timeout(200); ck(f'{w} future settles from Kalshi', 'NBA champion' in g.inner_text('#mydone') and '+$' in g.inner_text('#mydone'), g.inner_text('#my')[:400]); g.locator('#mydone [data-set]').first.click(); g.locator('#mydone [data-set]').first.click()
     nav('ten'); ck(f'{w} top 10 clean', clean(g.inner_text('#ten')) and g.locator('#tenlist .pick').count() == 10); shot('ten'); wide()
     nav('players'); ck(f'{w} props clean', clean(g.inner_text('#players')) and 'DraftKings' in g.inner_text('#players')); shot('props'); wide()
     # a same-game parlay
