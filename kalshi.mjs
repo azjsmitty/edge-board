@@ -54,20 +54,19 @@ for (const sp of new Set(D.games.map(g => g.sp))) {
   } catch (x) { console.error(`${sp}: ${x.message}`) }
 }
 // Player bets, when Kalshi lists them: [player, stat, line, over price, under price] for games on the board
-const PROPS = {NBA: {PTS: 'pts', REB: 'reb', AST: 'ast', '3PT': 'tpm'}, NFL: {PASSYDS: 'pyd', RSHYDS: 'ryd', RECYDS: 'rcy', REC: 'rec', ANYTD: 'td'}, NHL: {GOAL: 'g', PTS: 'pt', AST: 'as', SOG: 'sog'}};
-out.props = [];
+const PROPS = {NBA: {PTS: 'pts', REB: 'reb', AST: 'ast', '3PT': 'tpm', STL: 'stl', BLK: 'blk', PRA: 'pra', PR: 'pr', PA: 'pa', RA: 'ra', FIRSTBASKET: 'fb'}, NFL: {PASSYDS: 'pyd', RSHYDS: 'ryd', RECYDS: 'rcy', REC: 'rec', ANYTD: 'td', TD: 'td', '2TD': 'td', FIRSTTD: 'ftd', PASSTDS: 'ptd', PASSCOMP: 'cmp', PASSATT: 'att', RSHRECYDS: 'rry', RSHATT: 'car'}, NHL: {GOAL: 'g', ANYGOAL: 'g', FIRSTGOAL: 'fg', PTS: 'pt', AST: 'as', SOG: 'sog', SAVES: 'sv'}};
+out.props = []; out.diag = [];
 for (const sp of Object.keys(PROPS)) if (out.games.some(e => e.sp === sp)) for (const [s, stat] of Object.entries(PROPS[sp])) try {
-  const M = await markets(SERIES[sp] + s); let n = 0;
+  const M = await markets(SERIES[sp] + s); let n = 0; if (M.length) { const m = M.find(m => +m.yes_bid_dollars > 0) || M[0]; out.diag.push([m.ticker, M.length, m.title, m.yes_sub_title, m.floor_strike, m.strike_type, m.yes_bid_dollars, m.yes_ask_dollars, m.no_ask_dollars, m.volume_24h_fp ?? m.volume_24h, m.close_time]) } else out.diag.push([SERIES[sp] + s, 0]);
   for (const m of M) {
     const e = codeOf.get(m.event_ticker.split('-')[1]), yes = ask(m, true), no = ask(m, false); if (!e || yes == null && no == null) continue;
-    const who = (m.yes_sub_title || m.title).split(':')[0].replace(/ (to|scores|records).*$/i, '').trim(), line = m.floor_strike > 0 ? m.floor_strike : +(m.title.match(/([\d.]+)\+/)?.[1] || (stat === 'td' || stat === 'g' ? 1 : NaN)) - .5;
-    if (!who || !Number.isFinite(line)) { continue }
-    n++; if (yes == null || no == null || yes < .1 || yes > .9 || yes + no > 1.12) continue; // long shots and wide prices are no use for comparing
+    const who = (m.yes_sub_title || m.title).split(':')[0].replace(/ (to|scores|records).*$/i, '').trim(), line = m.floor_strike > 0 ? m.floor_strike : +(m.title.match(/([\d.]+)\+/)?.[1] || (/td|^f|^g$/.test(stat) ? 1 : NaN)) - .5;
+    if (!who || !Number.isFinite(line)) continue;
+    n++; if (yes == null || no == null || yes + no > 1.12) continue;
     out.props.push([e.k, e.a, who, stat, line, yes, no]);
   }
   console.log(`${sp} ${s}: ${M.length} markets, ${n} used`);
-} catch (x) { console.error(sp + s, x.message) }
-try { const S = (await (await fetch(API + '/series?category=Sports', {signal: AbortSignal.timeout(30000)})).json()).series || []; out.series = S.filter(s => /^KX(NFL|NBA|NHL|NCAAF|NCAAMB)/.test(s.ticker)).map(s => s.ticker + '|' + s.title); console.log(S.length, 'series') } catch (x) { console.error('series', x.message) }
+} catch (x) { console.error(sp + s, x.message); out.diag.push([sp + s, x.message]) }
 for (const e of out.games) { delete e.A; delete e.H; e.spread.sort((a, b) => a[0] - b[0]); e.total.sort((a, b) => a[0] - b[0]) }
 if (!out.games.length) { console.error('No Kalshi prices matched, so the old file stays.'); process.exit(1) }
 writeFileSync('kalshi.json', JSON.stringify(out));
