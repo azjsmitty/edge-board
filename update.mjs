@@ -36,7 +36,7 @@ function toGame(sp, e) {
   if (g.ml.some(o => o?.length === 3)) g.ml = g.ml.map(o => o?.length === 3 ? o : null);
   return g;
 }
-const empty = {title: 'Edge board', auto: true, games: [], splits: [], voices: [], hot: [], props: [], yes: [], backs: [], inj: [], stamps: {}, history: []};
+const empty = {title: 'Edge board', auto: true, games: [], splits: [], voices: [], hot: [], props: [], yes: [], backs: [], inj: [], stamps: {}, history: [], was: {}};
 let D; try { D = {...empty, ...JSON.parse(readFileSync('data.json', 'utf8'))} } catch { D = empty }
 D.books = IDS.map(i => BOOKS[i]); D.auto = true;
 const MERGE = process.env.MERGE_ONLY === '1'; // new expert picks arrived: add them without spending odds credits
@@ -72,12 +72,16 @@ for (const p of plan) {
     budget -= COST;
     const n = g => ['spread', 'ml', 'total'].reduce((t, m) => Math.max(t, g[m].filter(Boolean).length), 0);
     const G = R.map(e => toGame(p.sp, e)).filter(g => n(g) >= 3).sort((a, b) => a.k < b.k ? -1 : 1).slice(0, 60);
+    // Remember where each line was at the last refresh, so the page can say what changed. A second run the same day keeps the older one.
+    const mid = (g, m) => { const v = g[m].filter(Boolean).map(o => o[0]).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null }, age = NOW - +new Date(D.stamps[p.sp]?.[1] || 0);
+    for (const g of D.games) if (g.sp === p.sp && (age > 10 * 36e5 || !D.was[g.id])) D.was[g.id] = {s: mid(g, 'spread'), t: mid(g, 'total')};
     D.games = D.games.filter(g => g.sp !== p.sp || new Date(g.k) <= NOW && !G.some(x => x.id === g.id)).concat(G); // games under way stay, so the lock can be followed live
     D.stamps[p.sp] = ['The Odds API', new Date(NOW).toISOString()]; ok++;
     console.log(`${p.sp}: ${G.length} games`);
   } catch (e) { console.error(e.message) }
 }
 D.games = D.games.filter(g => new Date(g.k) > NOW - DAY / 4);
+for (const i of Object.keys(D.was)) if (!D.games.some(g => g.id === i)) delete D.was[i];
 for (const s of Object.keys(D.stamps)) if (!D.games.some(g => g.sp === s)) delete D.stamps[s];
 if (plan.length && !ok) { console.error('No odds could be loaded, so the site was left as it was.'); process.exit(1) }
 

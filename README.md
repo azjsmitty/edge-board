@@ -24,3 +24,5 @@ An odds comparison site that refreshes itself every morning. It runs on GitHub f
 - `model.mjs` rates every team from this season's scores (ESPN, no key) and projects each game. It tests itself on past games and logs its real record.
 - Kalshi prices come from its public market data through `kalshi.mjs` about every 10 minutes (no account, key or credits) and sit on the `live` branch.
 - The page has four tabs: Games, Picks, Props and Record. Team colors and short names are in `teams.js`. Teams that are not listed there take theirs from ESPN.
+- My bets are saved in each visitor's own browser and never sent anywhere. The page settles them from ESPN's final scores and box scores.
+- `data.json` keeps each line from the last refresh under `was`, so the page can show what changed.
