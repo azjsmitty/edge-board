@@ -4,7 +4,7 @@ const sg = n => n > 0 ? '+' + n : '' + n, pc = x => (x * 100).toFixed(1) + '%', 
 const TYPE = {spread: 'Spreads', ml: 'Moneylines', total: 'Totals'}, ONE = {spread: 'Spread', ml: 'Moneyline', total: 'Total'};
 const SHORT = {Bet365: 'bet365', BetMGM: 'BetMGM', DraftKings: 'DraftKgs', Caesars: 'Caesars', FanDuel: 'FanDuel', 'Hard Rock': 'HardRock', Fanatics: 'Fanatics', BetRivers: 'BetRivers', 'theScore Bet': 'theScore'};
 const ICON = {NFL: 'foot', 'College football': 'foot', NBA: 'hoop', WNBA: 'hoop', 'College basketball': 'hoop', 'Premier League': 'socc', Soccer: 'socc', NHL: 'puck'};
-const st = {sport: 'all', day: '', type: 'all', tab: 'value', ex: 1.5, mo: 1, stake: 100, slip: [], pk: 'all', who: 'all'};
+const st = {sport: 'all', day: '', type: 'all', tab: 'value', ex: 1.5, mo: 1, stake: 100, slip: [], ps: '', pk: 'all', who: 'all'};
 try { Object.assign(st, JSON.parse(localStorage.getItem('edge-auto') || '{}')) } catch (e) {}
 if (!Array.isArray(st.slip)) st.slip = [];
 // Write to the page only when something changed, so a refresh never disturbs what you are reading
@@ -213,7 +213,8 @@ function moved(g, m) {
   return Math.abs(n[0] - w[0]) >= 1 ? {was: w, now: n} : null;
 }
 const lineText = (g, m, o, s) => m === 'ml' ? sg(o[s]) : m === 'total' ? '' + o[0] : sg(s ? -o[0] : o[0]);
-const hurt = b => b.m === 'prop' && (D.inj || []).find(x => x.sp === b.g.sp && x.n === b.prop.n && x.d === b.g.k.slice(0, 10));
+const hurt = b => { if (b.m !== 'prop') return null; const h = (D.inj || []).find(x => x.sp === b.g.sp && x.n === b.prop.n && x.d === b.g.k.slice(0, 10)); if (h) return h; // hand-checked news first, then ESPN's list
+  const i = INJ[b.g.sp]?.[nameKey(b.prop.n)]; return i && i !== 'Active' ? {s: i.toLowerCase()} : null };
 // Reasons to be careful with a price that looks good
 // Real prices rarely sit this far from the live market. It nearly always means the DraftKings price from ESPN is behind, so it is shown as a warning and never ranked.
 // Kalshi prices over 20 minutes old cannot be called good against live chances either.
@@ -259,16 +260,50 @@ function ours(b) {
   const x = poisson(p.a), y = poisson(p.h); let w = 0, l = 0; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) { const d = s ? (i - j) * v + b.line : (i + j - b.line) * v; if (d > 0) w += x[i] * y[j]; else if (d < 0) l += x[i] * y[j] }
   return w / (w + l);
 }
+// Injuries, trades, weather and player projections, collected by players.mjs and props.mjs
+let INJ = {}, NEWS = null, PP = null, plmore = 12, seek = '';
+const nameKey = s => String(s).toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/ (jr|sr|ii|iii|iv)$/, '').trim();
+const STAT = {pts: ['Points', 'points'], reb: ['Rebounds', 'rebounds'], ast: ['Assists', 'assists'], tpm: ['Threes', 'threes'], pyd: ['Passing yards', 'passing yards'], ryd: ['Rushing yards', 'rushing yards'], rcy: ['Receiving yards', 'receiving yards'], rec: ['Catches', 'catches'], td: ['Touchdowns', 'touchdowns'], sog: ['Shots', 'shots on goal'], pt: ['NHL points', 'points'], g: ['Goals', 'goals'], as: ['NHL assists', 'assists']};
+function moreThan(mu, line, v) { const r = mu / (v - 1), b = 1 - 1 / v; let p = Math.exp(-r * Math.log(v)), s = 0; for (let k = 0; k <= line; k++) { s += p; p *= (k + r) / (k + 1) * b } return Math.min(1, Math.max(0, 1 - s)) }
+function news(t) { // weather and injury lists for every game
+  NEWS = t; for (const sp in t.inj || {}) { INJ[sp] = {}; for (const i of Object.values(t.inj[sp])) if (i[5]) INJ[sp][nameKey(i[5])] = i[0] }
+  const low = s => String(s).toLowerCase();
+  for (const g of D.games) { const u = (t.up?.[g.sp] || []).find(u => Math.abs(new Date(u.k) - new Date(g.k)) < 432e5 && (low(u.an).includes(low(g.an)) || low(g.an).includes(low(u.an))) && (low(u.hn).includes(low(g.hn)) || low(g.hn).includes(low(u.hn)))); if (!u) continue; g.ids = [u.a, u.h];
+    if (u.in) { if (g.sp !== 'NBA' && g.sp !== 'NHL') g.wx = 'Indoors' } else if (u.w) { const [f, w, r, gu, c] = u.w; g.wx = `${f}°F, wind ${w} mph${gu >= 25 ? ` with gusts to ${gu}` : ''}${c >= 30 ? `, ${f <= 33 ? 'snow' : 'rain'} ${c >= 70 ? 'likely' : 'possible'}` : ''}` } }
+}
+const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+function who(g) { // plain sentences on who is missing, who is new and what it does to our projection
+  const y = MD?.games[g.id]?.y, x = []; if (!y) return x; [[y.a, g.an, 0], [y.h, g.hn, 1]].forEach(([t, n, i]) => { if (!t) return;
+    if (t.who && g.sp === 'NFL' && t.sub) x.push(`${t.who} is expected at quarterback for ${n}.`); if (t.who && g.sp === 'NHL') x.push(`${n} goalie: ${t.who}, expected.`);
+    if (t.out?.length) x.push(`Out for ${n}: ${andList(t.out)}.`); if (t.doubt?.length) x.push(`Questionable for ${n}: ${andList(t.doubt)}.`); if (t.add?.length) x.push(`New to ${n}: ${andList(t.add)}.`);
+    const s = y.s?.[i] || 0; if (g.sp !== 'NHL' && Math.abs(s) >= 1 && proj(g)) x.push(`Who is playing ${s < 0 ? 'costs' : 'helps'} ${n} about ${Math.abs(s)} points in our projection.`) });
+  if (y.t <= -1.5 && proj(g)) x.push(`Weather takes about ${Math.abs(y.t)} points off our projected total.`); return x.map(s => s.replace('..', '.'));
+}
+const trades = g => (NEWS?.moves?.[g.sp] || []).filter(m => g.ids?.includes(m[1])).slice(0, 3).map(m => `${new Date(m[0] + 'T18:00Z').toLocaleDateString([], {month: 'short', day: 'numeric'})}, ${m[2]}: ${m[3]}`);
+function playerList(games) {
+  const box = $('players'), has = !!PP?.rows?.length; box.hidden = !has; document.querySelector('nav a[href="#players"]').hidden = !has; if (!has) return;
+  const G = new Map(games.map(g => [g.id, g])), R = PP.rows.filter(r => G.has(r[0])), have = Object.keys(STAT).filter(s => R.some(r => r[3] === s)); if (!have.includes(st.ps)) st.ps = have[0];
+  chips('pstats', have.map(s => [s, STAT[s][0]]), st.ps, v => { st.ps = v; plmore = 12 }, () => playerList(games));
+  const K = {}; if (KAL?.props && Date.now() - new Date(KAL.made) < 3 * 36e5) for (const [k, t, n, s, line, yes, no] of KAL.props) { if (s !== st.ps || yes == null || no == null || yes + no > 1.12) continue; const m = (yes + 1 - no) / 2, key = k + t + nameKey(n); if (!K[key] || Math.abs(m - .5) < Math.abs(K[key].m - .5)) K[key] = {line, yes, no, m} }
+  const f = nameKey(seek), L = R.filter(r => r[3] === st.ps && (!f || nameKey(PP.who[r[1]][0]).includes(f))).sort((a, b) => b[4] - a[4]), v = sp => PP.v[sp][st.ps], small = ['td', 'g', 'pt', 'as', 'tpm'].includes(st.ps), num = x => small ? x.toFixed(1) : st.ps.endsWith('yd') || st.ps === 'rcy' ? Math.round(x) : x.toFixed(1);
+  out('pllist').innerHTML = L.slice(0, plmore).map(r => { const g = G.get(r[0]), w = PP.who[r[1]], k = K[g.k + g.a + nameKey(w[0])], line = k ? k.line : ['td', 'g', 'pt', 'as'].includes(st.ps) ? .5 : Math.max(.5, Math.round(r[4]) - .5), q = moreThan(r[4], line, v(g.sp)), n = line + .5, what = `${n} or more`, gap = k ? q - k.m : 0;
+    const side = k && Math.abs(gap) >= .05 ? gap > 0 : null, big = r[7] || Math.abs(gap) >= .15;
+    return `<div class="bet"><div><h3>${esc(w[0])}</h3><div class="sm dim">${esc(r[2] ? g.hn : g.an)} ${r[2] ? 'vs' : 'at'} ${esc(r[2] ? g.an : g.hn)}, ${esc(when(g))}${w[2] ? `. <b class="hurt">${esc(w[2])}</b>` : ''}</div></div><div><div class="track"><i style="width:${q * 100}%"></i></div><div class="sm">${what}: we say ${pc(q)}.${k ? ` Kalshi sells yes at ${cents(k.yes)} and no at ${cents(k.no)}.` : ''}</div>${r[7] ? `<div class="sm dim">${esc(r[7])} is out, so his role could grow more than this shows.</div>` : side != null ? `<div class="sm dim">${big ? 'Big gap. Kalshi probably knows something we don’t, so check the news.' : `We lean ${side ? 'yes' : 'no'}, by ${Math.round(Math.abs(gap) * 100)} points.`}</div>` : ''}</div><div class="ev"><b class="gap">${num(r[4])}</b><div class="sm dim">avg ${r[5]}<br>last 5: ${r[6]}</div></div><span></span></div>` }).join('') || '<p style="padding:16px 0">No projections match. Try another name, day or sport.</p>';
+  $('plbtn').hidden = L.length <= plmore; const sp = R.find(r => r[3] === st.ps && G.has(r[0])), t = sp && PP.test[G.get(sp[0]).sp]?.[st.ps];
+  $('pltest').textContent = (t ? `Tested on ${t.n.toLocaleString()} past ${STAT[st.ps][1]} projections. When it gave something about ${Math.round(t.say * 100)}%, it happened ${Math.round(t.hit * 100)}% of the time. It missed by ${t.miss} on average, and a plain season average missed by ${t.avg}. ` : '') + `Updated ${ago(PP.made)}.`;
+  const D5 = (PP.log || []).filter(l => l[7] != null && Math.abs(l[5] - l[6]) >= .05), won = D5.filter(l => (l[5] > l[6]) === (l[7] === 1)).length, cost = D5.reduce((s, l) => s + (l[5] > l[6] ? l[6] : 1 - l[6]), 0) / (D5.length || 1);
+  $('pllog').textContent = D5.length ? `Real record against Kalshi: when we differed by 5 points or more, our side won ${won} of ${D5.length}. It needed ${pc(cost)} to break even before fees.` : 'Real record against Kalshi: nothing graded yet. Each one is logged before the game and graded after it.';
+}
 const oursText = b => { const q = ours(b); return q == null ? '' : `Our projection gives it ${pc(q)}.` };
 const market = g => { const v = g.ml.filter(Boolean).map(o => { const i = o.map(x => 1 / dec(x)); return i[0] / i.reduce((a, b) => a + b, 0) }).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : null };
 function projections(games) {
   const box = $('proj'), has = MD && Object.keys(MD.test || {}).length; box.hidden = !has; document.querySelector('nav a[href="#proj"]').hidden = !has; if (!has) return;
   const L = games.map(g => { const p = proj(g), q = market(g); return p && q != null ? {g, p, q, gap: p.w - q} : null }).filter(Boolean).sort((a, b) => a.g.k < b.g.k ? -1 : a.g.k > b.g.k ? 1 : 0);
   out('plist2').innerHTML = L.slice(0, pmore).map(({g, p, q, gap}) => { const up = gap > 0, t = up ? g.an : g.hn, a = up ? p.w : 1 - p.w - (p.d || 0), m = up ? q : p.d != null ? null : 1 - q;
-    return `<div class="bet"><div><h3>${esc(g.an)} ${p.a}, ${esc(g.hn)} ${p.h}</h3><div class="sm dim">${esc(g.sp)}. ${esc(when(g))}${p.n ? ', neutral field' : ''}</div></div><div><div class="track"><i style="width:${a * 100}%"></i></div><div class="sm">${esc(t)} win ${pc(a)}.${m != null ? ` Sportsbooks say ${pc(m)}.` : ''}${p.d != null ? ` Draw ${pc(p.d)}.` : ''}</div></div><div class="ev"><b class="gap">${Math.round(Math.abs(gap) * 100)}%</b><div class="sm dim">apart</div></div><span></span></div>` }).join('') || '<p style="padding:16px 0">No projections for these games. College football and soccer are left out for now, because they were not close enough to trust.</p>';
+    return `<div class="bet"><div><h3>${esc(g.an)} ${p.a}, ${esc(g.hn)} ${p.h}</h3><div class="sm dim">${esc(g.sp)}. ${esc(when(g))}${p.n ? ', neutral field' : ''}</div></div><div><div class="track"><i style="width:${a * 100}%"></i></div><div class="sm">${esc(t)} win ${pc(a)}.${m != null ? ` Sportsbooks say ${pc(m)}.` : ''}${p.d != null ? ` Draw ${pc(p.d)}.` : ''}</div>${(w => w.length ? `<div class="sm dim" style="margin-top:4px">${esc(w.join(' '))}</div>` : '')(who(g))}</div><div class="ev"><b class="gap">${Math.round(Math.abs(gap) * 100)}%</b><div class="sm dim">apart</div></div><span></span></div>` }).join('') || '<p style="padding:16px 0">No projections for these games. College football and soccer are left out for now, because they were not close enough to trust.</p>';
   $('pbtn').hidden = L.length <= pmore;
   const lg = (MD.log || []).filter(l => solid[l.sp]), n = (f, v) => lg.filter(l => l[f] === v).length, w = n('r', 1), l = n('r', -1), cw = n('c', 1), cl = n('c', -1);
-  $('ptest').textContent = 'Tested on this season’s past games, each projected only from earlier ones: ' + Object.entries(MD.test).filter(([s]) => solid[s]).map(([s, t]) => `${s} picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n} games and missed the margin by ${t.miss} on average`).join('. ') + '.';
+  $('ptest').textContent = 'Tested on this season’s past games, each projected only from earlier ones: ' + Object.entries(MD.test).filter(([s]) => solid[s]).map(([s, t]) => `${s} picked ${pc(t.win).replace(/\.0%/, '%')} of winners in ${t.n} games and missed the margin by ${t.miss} on average${t.book ? `, against ${t.book} for DraftKings. Where it differed from DraftKings’ final spread by 2 points or more, it went ${t.ats[0]}-${t.ats[1]}` : ''}`).join('. ') + '. That is not a proven edge over the sportsbooks.';
   $('plog').textContent = w + l ? `Real record so far: ${w}-${l} on winners${cw + cl ? `, ${cw}-${cl} against the spread` : ''}. About 52.4% against the spread is break-even at -110.` : 'Real record: nothing graded yet. Each projection is logged before the game and graded after it.';
 }
 function rowHTML(b) {
@@ -377,7 +412,7 @@ function detail(g) {
   const s = splitFor(g, 'spread'), x = [];
   if (g.ats[0] + g.ats[1]) x.push(`Experts on the spread: ${g.ats[0]} ${g.an}, ${g.ats[1]} ${g.hn}. To win: ${g.win[0]} and ${g.win[1]}.`);
   if (s && s.b != null) x.push(`Public spread bets: ${s.s ? 100 - s.b : s.b}% ${g.an}, ${s.s ? s.b : 100 - s.b}% ${g.hn}.`);
-  if (g.move) x.push(`Line movement: ${g.move}.`); if (g.wx) x.push(`Weather: ${g.wx}.`);
+  if (g.move) x.push(`Line movement: ${g.move}.`); if (g.wx) x.push(`Weather: ${g.wx}.`); x.push(...who(g), ...trades(g));
   const q = D.stamps[g.st || g.sp]; if (q) x.push(`Odds from ${q[0]}, ${ago(q[1])}.`);
   return T + x.map(t => `<p class="sm">${esc(t)}</p>`).join('');
 }
@@ -470,7 +505,7 @@ function draw() {
   const U = new Set(up), S = new Set(games), on = b => U.has(b.g); Games = games;
   every = pool.all.filter(on); shown = every.filter(b => S.has(b.g)); props = pool.props.filter(on); fan = pool.fan.filter(on); kal = kalBets(up);
   hero(); ten(games); slip(); document.body.classList.remove('wait');
-  later([picks, () => projections(games), () => propList(games), hands, () => board(games), back]);
+  later([picks, () => projections(games), () => playerList(games), () => propList(games), hands, () => board(games), back]);
 }
 const edgeOf = (h, r) => h.m === 'total' ? (h.side ? h.line - r.a - r.h : r.a + r.h - h.line) : h.side === 2 ? (r.a === r.h ? 1 : -1) : (h.side ? r.h - r.a : r.a - r.h) + (h.m === 'spread' ? h.line : 0);
 const word = (h, d) => d > 0 ? 'Won' : d < 0 || h.m === 'ml' && h.three ? 'Lost' : 'Push';
@@ -493,11 +528,13 @@ document.addEventListener('click', e => {
   slip(); if (!b.isConnected) $('sbar').focus({preventScroll: true});
 });
 $('pbtn').onclick = () => { pmore += 12; projections(Games) };
+$('plbtn').onclick = () => { plmore += 12; playerList(Games) };
+$('plfind').oninput = e => { seek = e.target.value; plmore = 12; playerList(Games) };
 $('kbtn').onclick = () => { kmore += 20; ten(Games) };
 $('sbar').onclick = () => { slipOpen = !slipOpen; if (D) slip() };
-Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }), fetch('model.json', {cache: 'no-cache'}).then(r => r.json()).catch(() => null)]).then(([d, md]) => {
+Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw 0; return r.json() }), ...['model', 'today', 'players'].map(f => fetch(f + '.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null))]).then(([d, md, td, pl]) => {
   MD = md?.games && md.test ? md : null;
-  D = d; prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
+  D = d; if (td?.up) news(td); PP = pl?.rows && pl.v ? pl : null; prepare(D); draw(); pulse(); setInterval(pulse, 12e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - checked > 12e4) pulse() });
   const up = live();
   $('cg').innerHTML = [...new Set(up.map(g => g.sp))].map(p => `<optgroup label="${esc(p)}">${up.filter(g => g.sp === p).sort((a, b) => a.k < b.k ? -1 : 1).map(g => `<option value="${D.games.indexOf(g)}">${esc(match(g))}, ${esc(when(g))}</option>`).join('')}</optgroup>`).join('');
   for (const k of ['ex', 'mo', 'stake']) { $(k).value = st[k]; $(k).oninput = e => { const v = parseFloat(e.target.value); if (v >= 0) { st[k] = v; save(); draw(); check() } } }
@@ -511,7 +548,7 @@ Promise.all([fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) thro
   $('experts').innerHTML = up.filter(g => g.ats[0] + g.ats[1]).sort((a, b) => Math.max(...b.ats) / (b.ats[0] + b.ats[1]) - Math.max(...a.ats) / (a.ats[0] + a.ats[1])).map(g => { const s = g.ats[1] > g.ats[0] ? 1 : 0, n = g.ats[0] + g.ats[1]; return `<div class="pair" style="grid-template-columns:110px minmax(0,1fr) 64px;padding:6px 0"><span>${esc(s ? g.hn : g.an)}</span><div class="track"><i style="width:${g.ats[s] / n * 100}%"></i></div><span>${g.ats[s]} of ${n}</span></div>` }).join('') || '<p>No expert counts yet.</p>';
   $('voices').innerHTML = D.voices.map(v => `<div class="v"><b>${esc(v.p)}</b><div class="sm"><a href="${/^https:\/\//.test(v.u) ? esc(v.u) : '#'}">${esc(v.n)}</a>. ${esc(v.k)}</div></div>`).join('');
   record();
-  $('src').textContent = 'Odds from The Odds API, refreshed every morning. Live scores and DraftKings lines from ESPN. Live chances from Polymarket. Kalshi prices from its public market data.' + (experts() ? ' Expert picks are gathered separately.' : '');
+  $('src').textContent = 'Odds from The Odds API, refreshed every morning. Live scores and DraftKings lines from ESPN. Live chances from Polymarket. Kalshi prices from its public market data. Injuries, rosters, trades and box scores from ESPN. Weather from Open-Meteo.' + (experts() ? ' Expert picks are gathered separately.' : '');
   if ($('cg').options.length) { sides(); preset() } check();
   for (const i of ['cg', 'cm', 'cs']) $(i).onchange = () => { sides(); preset(); check() }; for (const i of ['cl', 'co']) $(i).oninput = check;
 }).catch(e => { console.error(e); document.body.classList.remove('wait'); $('pick').textContent = 'The odds did not load'; out('lockbody').innerHTML = '<p>Reload the page to try again.</p>' });
