@@ -180,11 +180,13 @@ function moved(g, m) {
 const lineText = (g, m, o, s) => m === 'ml' ? sg(o[s]) : m === 'total' ? '' + o[0] : sg(s ? -o[0] : o[0]);
 const hurt = b => b.m === 'prop' && (D.inj || []).find(x => x.sp === b.g.sp && x.n === b.prop.n && x.d === b.g.k.slice(0, 10));
 // Reasons to be careful with a price that looks good
+// Real prices rarely sit this far from the live market. It nearly always means the DraftKings price from ESPN is behind, so it is shown as a warning and never ranked.
+const lag = b => b.live && b.ev > .03;
 function care(b) {
   const h = hurt(b), t = [];
   if (h) t.push(`${b.prop.n} is listed as ${h.s}.`);
   const mv = !b.live && b.m !== 'prop' && b.side < 2 && moved(b.g, b.m); if (mv) t.push(`DraftKings has moved from ${lineText(b.g, b.m, mv.was, b.side)} to ${lineText(b.g, b.m, mv.now, b.side)} since these odds loaded, so recheck this price.`);
-  if (b.live && b.ev > .04) t.push('Big gap, so check the price at DraftKings before trusting it.');
+  if (lag(b)) t.push(`Live traders give it ${pc(b.q)}, which does not fit that price. ESPN is probably showing an old DraftKings price, or there is late news. It is only good if your app still beats ${sg(b.even)}.`);
   if (beat2(b)?.bad) t.push('Live chances have moved, so the price shown here is no longer good enough.');
   if (offLine(b)) t.push('This line is far from every other book. That usually means late news or an out-of-date price.');
   else if (!h && b.m === 'prop' && b.ev > .05) t.push('Big gap, so check injury news first.');
@@ -196,7 +198,7 @@ const need = b => { const t = beat2(b); return t ? t.now : b.even };
 function note(b) {
   const t = beat2(b); const w = b.live ? '' : from(b.m === 'prop' ? {sp: 'Props'} : b.g);
   const n = !b.live && b.side < 2 && D.books[b.book] === 'DraftKings' && now.get(b.g)?.[b.m], cur = n && (b.m === 'ml' ? sg(n[b.side]) : (b.m === 'total' ? n[0] : sg(b.side ? -n[0] : n[0])) + ' at ' + sg(n[1 + b.side]));
-  return `<span class="note${b.live || cur ? ' lv' : ''}"><span>${b.live ? 'Live price' : cur ? 'Live: ' + cur : 'Not live' + (w ? ', from ' + w : '')}</span><b>Good if better than ${sg(t ? t.now : b.even)}</b></span>`;
+  return `<span class="note${b.live || cur ? ' lv' : ''}"><span>${b.live ? 'Latest price' : cur ? 'Latest: ' + cur : 'Not live' + (w ? ', from ' + w : '')}</span><b>Good if better than ${sg(t ? t.now : b.even)}</b></span>`;
 }
 function rowHTML(b) {
   const p = popular(b), pop = st.tab === 'pop' && b.m !== 'prop';
@@ -252,7 +254,7 @@ function pickTen(L) {
 function ten(games) {
   chips('who', [['all', 'All sportsbooks'], ['fan', 'FanDuel only'], ['live', 'Live now']], st.who, v => { st.who = v }, () => ten(games));
   const X = experts(), c = (n, t) => `<span style="--c:var(--${n})">${t}</span>`; out('key').innerHTML = X ? c('bar', 'Value, up to 45') + c('gold', 'Experts and public, up to 35') + c('wc', 'Win chance, up to 20') : c('bar', 'Value, up to 65') + c('wc', 'Win chance, up to 35');
-  const mine = st.who === 'fan', LV = st.who === 'live', A = (LV ? liveBets : mine ? fan : shown.concat(props)).filter(b => games.includes(b.g)), risky = b => offLine(b) || hurt(b) || !b.live && b.m !== 'prop' && moved(b.g, b.m) && !(mine && b.ev <= 0), L = A.filter(b => !risky(b)), T = pickTen(L), who = a => [...new Set(a)].join(', '), good = T.filter(r => r.b.ev > 0).length;
+  const mine = st.who === 'fan', LV = st.who === 'live', A = (LV ? liveBets : mine ? fan : shown.concat(props)).filter(b => games.includes(b.g)), risky = b => offLine(b) || hurt(b) || lag(b) || !b.live && b.m !== 'prop' && moved(b.g, b.m) && !(mine && b.ev <= 0), L = A.filter(b => !risky(b)), T = pickTen(L), who = a => [...new Set(a)].join(', '), good = T.filter(r => r.b.ev > 0).length;
   $('tenhead').textContent = (LV ? 'Live ' + (T.length === 10 ? 'top 10' : 'top bets') : mine ? 'FanDuel ' + (T.length === 10 ? 'top 10' : 'top bets') : T.length === 10 ? 'Top 10 bets' : 'Top bets') + (st.day === 'all' ? ' on the board' : dname(st.day) === 'Today' ? ' of the day' : ' for ' + dname(st.day));
   if (!document.activeElement?.dataset?.ask) out('tenlist').innerHTML = T.map((r, i) => {
     const b = r.b, p = r.p, x = [];
@@ -265,7 +267,7 @@ function ten(games) {
 <div class="more"><div class="mix" role="img" aria-label="Value ${Math.round(r.v)} of ${X ? 45 : 65},${X ? ` backing ${Math.round(r.k)} of 35,` : ''} win chance ${Math.round(r.w)} of ${X ? 20 : 35}"><i style="width:${r.v}%"></i>${X ? `<i class="bk" style="width:${r.k}%"></i>` : ''}<i class="wc" style="width:${r.w}%"></i></div><p class="sm">Wins ${pc(b.q)}, value ${b.ev > 0 ? '+' : ''}${cash(b.ev * 100)} per $100.${mine ? guessText(b) : ''} <span class="dim">${esc(x.join(' '))}</span></p>${mine && b.m !== 'prop' ? askBox(b) : ''}</div></li>`;
   }).join('') || `<li style="padding:20px 0">${LV ? 'No live prices for these games yet. They cover NBA, NFL, NHL and college football games in the next day and a half.' : 'No games left for this day.'}</li>`;
   const cut = rankEV(A.filter(b => risky(b) && b.ev > 0)).slice(0, 3);
-  $('tenlead').textContent = (LV ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ', and again every 2 minutes.' : 'Loading live prices.'} FanDuel often posts a similar line, so compare it there.` : mine ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.' : 'Every spread, moneyline and total scored together out of 100, at whichever book pays best.') + ' At most two come from any one game.';
+  $('tenlead').textContent = (LV ? `DraftKings' current prices, each checked against what Polymarket traders are paying for the same line. ${asked ? 'Updated ' + new Date(asked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + ', and again every 2 minutes.' : 'Loading live prices.'} ESPN supplies the DraftKings price and it can run behind, so check your app.` : mine ? 'Only bets and prices at FanDuel, each compared with the other sportsbooks. For games in the next day and a half, the price to beat and the estimate of where FanDuel is now update every 2 minutes. Type the price in your FanDuel app under any pick for a yes or no.' : 'Every spread, moneyline and total scored together out of 100, at whichever book pays best.') + ' At most two come from any one game.';
   const m = A.filter(b => !['ml', 'prop'].includes(b.m) && !T.some(r => r.b === b)).map(b => [b, popular(b)]).filter(x => x[1].n >= 4 && x[1].yes.length + 0 > x[1].no.length).sort((x, y) => y[1].yes.length - y[1].no.length - x[1].yes.length + x[1].no.length)[0];
   $('tencut').innerHTML = cut.length ? '<b>Too risky to rank:</b> ' + cut.map(b => esc(`${full(b)}, ${sg(b.odds)} at ${D.books[b.book]}. ${care(b)}`)).join('<br>') : '';
   $('tenmiss').textContent = m && m[0].ev < 0 ? `Left out: ${full(m[0])}. ${m[1].text.split(',')[0]} like it, but the ${LV ? 'DraftKings' : mine ? 'FanDuel' : 'best'} price loses about ${cash(-m[0].ev * 100)} per $100.` : '';
