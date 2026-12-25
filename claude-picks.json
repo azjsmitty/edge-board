@@ -1,9 +1,20 @@
 {
  "today": {
-  "d": "2026-12-24",
-  "text": "No new bets this morning, on top of the five I placed overnight. I looked hardest at 76ers-Lakers, where the line fell from 7.5 to 3.5 after Luka Doncic hurt his thigh, but neither he nor LeBron James has a confirmed status. In the bowl games, the missing quarterbacks are already in the prices."
+  "d": "2026-12-25",
+  "text": "One new bet, James Madison -4.5 on Saturday, where Hard Rock is a point behind most books. I passed on the Christmas games because the injury news is already in the prices. Marshall and UCF looked close, but both were too expensive for the edge I saw."
  },
- "bets": [],
+ "bets": [
+  {
+   "id": "59f9bd5bf7d7825ad41dc7ac9d7a331d",
+   "m": "spread",
+   "side": 0,
+   "line": -4.5,
+   "odds": -110,
+   "book": "Hard Rock",
+   "conf": 0.55,
+   "why": "Most books moved to -5.5 or higher since yesterday, and this one still asks for 4.5. Pitt has lost six of seven, is on backup quarterbacks, and is missing offensive line starters and its leading tackler. The main risk is that James Madison is also without its top returner and a running back, and bowl games are hard to read."
+  }
+ ],
  "notes": [
   {
    "d": "2026-12-24",
