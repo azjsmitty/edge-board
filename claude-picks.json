@@ -1,24 +1,13 @@
 {
  "today": {
   "d": "2026-12-28",
-  "text": "One bet: Tarleton State -7.5 against West Florida tonight, because four big books ask for 8.5 or 9.5 and Hard Rock still asks for 7.5. I passed on Giants at Lions, where I found no news the price had missed, and on the Army and Duke bowl games, where the lines have already moved a long way. I also passed on the NBA and hockey games, where the books mostly agree."
+  "text": "No bets today. I wanted Tarleton State -7.5 at Hard Rock, a point or two better than four other big books, but the site turned it down because it cannot look up college basketball scores yet. I passed on Giants at Lions, where I found no news the price had missed, and on the Army and Duke bowl games, where the lines have already moved a long way."
  },
- "bets": [
-  {
-   "id": "187caecaf091f8458d10647c13cb7c38",
-   "m": "spread",
-   "side": 1,
-   "line": -7.5,
-   "odds": -110,
-   "book": "Hard Rock",
-   "conf": 0.55,
-   "why": "DraftKings, BetMGM and theScore ask Tarleton for 9.5 points and FanDuel for 8.5, but this book only asks for 7.5. Kalshi also makes it about 8.5 or 9. Tarleton is 9-5 and at home, and West Florida is 4-11. The main risks are that BetRivers is at 7.5 too, so the lower number could be the right one, and that forward Jac Mani is listed as questionable. A small edge."
-  }
- ],
+ "bets": [],
  "notes": [
   {
    "d": "2026-12-28",
-   "text": "First review: 2-4, down $319.80, with 54% average confidence and 33% wins. Six bets prove little. Four of the six closed at a worse price than I took. The two that beat the close, Browns and James Madison, rested on team news, while being half a point to a point better than other books did not help on the Jaguars or Timberwolves. So: want a gap of over a point or real news, not just a half point. And do not trust one good game by a backup quarterback, as I did with New England."
+   "text": "First review: 2-4, down $219.80, with 54% average confidence and 33% wins. Six bets prove little. Four of the six closed at a worse price than I took. The two that beat the close, Browns and James Madison, rested on team news, while being half a point to a point better than other books did not help on the Jaguars or Timberwolves. So: want a gap of over a point or real news, not just a half point. And do not trust one good game by a backup quarterback, as I did with New England. College basketball bets cannot be graded yet, so skip that sport until today.json lists its games."
   },
   {
    "d": "2026-12-24",
