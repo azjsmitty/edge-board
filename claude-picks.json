@@ -1,9 +1,20 @@
 {
  "today": {
-  "d": "2027-01-01",
-  "text": "No new bets today. The closest was Iowa State +7 against an LSU team missing both coordinators and many starters, but that has been known for weeks, the line has moved toward LSU anyway, and at -112 I put it near 52% when it needs 53%. I also passed on the Jazz +8.5, which depends on a guess about whether Jayson Tatum rests, and on Memphis and the Devils, where the news is already in the price."
+  "d": "2027-01-02",
+  "text": "One long shot: the Dolphins to win at +1040. I passed on the Celtics, where reports disagree about whether Jayson Tatum plays, on the Hawks, which depends on a guess about Cooper Flagg, and on the bowl games, where the missing players have been known for days."
  },
- "bets": [],
+ "bets": [
+  {
+   "id": "d9a186d988a3ede2a33e504f4890fe52",
+   "m": "ml",
+   "side": 1,
+   "line": 0,
+   "odds": 1040,
+   "book": "FanDuel",
+   "conf": 0.105,
+   "why": "A long shot I expect to lose about nine times in ten. FanDuel pays +1040, which needs 8.8%. Most other books pay +900 or less, and Kalshi has Miami near 9.5%. Buffalo locks the top seed if Jacksonville loses today, so its starters could play less on Sunday. Main risks: coach Joe Brady said they need to win regardless, the seed angle is public and may be in the price, and Miami is on backup quarterback Kyle McCord."
+  }
+ ],
  "notes": [
   {
    "d": "2026-12-28",
